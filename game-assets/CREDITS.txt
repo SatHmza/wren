@@ -22,3 +22,4 @@ Pine card and fir branch texture: made for this game.
 Water ripple normal map (v2/waternormals.jpg): three.js examples, MIT license.
 PBR maps (roughness, metalness, AO, height, ruins normals) in terrain/arm_*.jpg and v2/*_pbr.glb:
   baked for this game from the existing textures and the Mixamo specular maps.
+Ash Hound (props/fox.glb, tinted): "Fox" glTF sample model, model by PixelMannequin, rigged and animated by @tomkranis, CC BY 4.0.
