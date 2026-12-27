@@ -12,12 +12,13 @@ Statues (Dragon, Hosmer, Le Transi de Rene de Chalon):
   Three D Scans, https://threedscans.com - free, no copyright restrictions
   Simplified for the game in props/statues.glb.
 
-Stork (flying birds and crows) and Horse (wild horse herds): three.js examples (mirada.com / RO.ME project).
-
-Fox (props/fox.glb): model by PixelMannen (CC0), rigging and animation by tomkranis (CC BY 4.0),
-  glTF conversion by @AsoboStudio and @scurest (CC BY 4.0), via KhronosGroup glTF-Sample-Assets.
+Stork (flying birds and crows): three.js examples (mirada.com / RO.ME project).
 Brick photo for detail/brick.jpg: three.js examples.
 
 Everything else (sky images, ground photos, grass, oak tree, rocks, planks) came from
 Hamza's own assets folder (Poly Haven, ambientCG, Textures.com sources).
 Pine card and fir branch texture: made for this game.
+
+Water ripple normal map (v2/waternormals.jpg): three.js examples, MIT license.
+PBR maps (roughness, metalness, AO, height, ruins normals) in terrain/arm_*.jpg and v2/*_pbr.glb:
+  baked for this game from the existing textures and the Mixamo specular maps.
