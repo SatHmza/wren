@@ -121,11 +121,12 @@
     <span>Time of day</span><select data-k="tod"><option value="dusk">Dusk</option><option value="day">Day</option></select>
     <span>Grade</span><select data-k="preset"><option value="ashen">Ashen</option><option value="ember">Ember</option><option value="cold">Cold</option><option value="neutral">Neutral</option></select>
     <span>Ground detail</span><select data-k="scat"><option value="0">Off</option><option value="1">Low</option><option value="2">High</option></select>
+    <span>Volume</span><select data-k="vol"><option value="0">Off</option><option value="0.2">Low</option><option value="0.45">Medium</option><option value="0.75">High</option><option value="1">Max</option></select>
     <span>Resolution</span><select data-k="scale"><option value="0.6">60%</option><option value="0.8">80%</option><option value="1">100%</option></select>
   </div>
   <div class="go" id="resume">RESUME</div></div></div>
 <div id="start"><div class="box">
-  <h1>HOLLOW KEEP</h1><div class="sub">THE ASHBLIGHT</div><div class="sub" id="build" style="opacity:.45;font-size:11px">v3.4 · 2026-12-27</div>
+  <h1>HOLLOW KEEP</h1><div class="sub">THE ASHBLIGHT</div><div class="sub" id="build" style="opacity:.45;font-size:11px">v3.5 · 2026-12-27</div>
   <div id="startBtns"><div class="go wait" id="go">LOADING</div><div class="go" id="newg" style="display:none">NEW GAME</div></div>
   <div id="load"><i></i></div>
   <div class="keys">
@@ -162,7 +163,7 @@ renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFi
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 document.body.prepend(renderer.domElement);
 /* graphics settings (saved per browser) */
-const PP={on:true,scale:1,bloom:true,rays:true,vol:true,refl:true,grade:true,scat:2,tod:'dusk',preset:'ashen',msaa:true};
+const PP={vol:.45,on:true,scale:1,bloom:true,rays:true,vol:true,refl:true,grade:true,scat:2,tod:'dusk',preset:'ashen',msaa:true};
 try{Object.assign(PP,JSON.parse(localStorage.getItem('hk2_gfx')||'{}'));}catch(e){}
 function saveGfx(){try{localStorage.setItem('hk2_gfx',JSON.stringify(PP));}catch(e){}}
 const FXK={hurt:0,hit:0,flash:0};
@@ -179,9 +180,9 @@ const loadT=(u,srgb,rep)=>{const t=texL.load(BASE+u);if(srgb)t.colorSpace=THREE.
 
 /* ============================ audio ============================ */
 const AU={ctx:null,master:null};
-function audioInit(){if(AU.ctx)return;try{const c=new (window.AudioContext||window.webkitAudioContext)();AU.ctx=c;AU.master=c.createGain();AU.master.gain.value=.7;AU.master.connect(c.destination);
+function audioInit(){if(AU.ctx)return;try{const c=new (window.AudioContext||window.webkitAudioContext)();AU.ctx=c;AU.master=c.createGain();AU.master.gain.value=PP.vol;AU.master.connect(c.destination);
   const nb=c.createBuffer(1,c.sampleRate*2,c.sampleRate),d=nb.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;AU.noise=nb;
-  const w=c.createBufferSource();w.buffer=nb;w.loop=true;const f=c.createBiquadFilter();f.type='lowpass';f.frequency.value=380;const g=c.createGain();g.gain.value=.05;w.connect(f).connect(g).connect(AU.master);w.start();AU.wind=g;AU.windF=f;}catch(e){}}
+  const w=c.createBufferSource();w.buffer=nb;w.loop=true;const f=c.createBiquadFilter();f.type='lowpass';f.frequency.value=380;const g=c.createGain();g.gain.value=.03;w.connect(f).connect(g).connect(AU.master);w.start();AU.wind=g;AU.windF=f;}catch(e){}}
 function noise(dur,f0,f1,q,vol,type='bandpass',delay=0){const c=AU.ctx;if(!c)return;const t=c.currentTime+delay,s=c.createBufferSource();s.buffer=AU.noise;const f=c.createBiquadFilter();f.type=type;f.Q.value=q;f.frequency.setValueAtTime(f0,t);f.frequency.exponentialRampToValueAtTime(Math.max(30,f1),t+dur);
   const g=c.createGain();g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+Math.min(.02,dur*.2));g.gain.exponentialRampToValueAtTime(.0001,t+dur);s.connect(f).connect(g).connect(AU.master);s.start(t,Math.random()*1.5);s.stop(t+dur+.05);}
 function tone(f0,f1,dur,vol,type='sine',delay=0){const c=AU.ctx;if(!c)return;const t=c.currentTime+delay,o=c.createOscillator();o.type=type;o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(Math.max(20,f1),t+dur);const g=c.createGain();g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g).connect(AU.master);o.start(t);o.stop(t+dur+.05);}
@@ -946,21 +947,20 @@ Object.assign(ETYPES,{
     atks:[ETYPES.ost.atks[0],Object.assign({},KN_ATK.a1,{dmg:34}),{clip:'cast',ts:1.3,hit:1.4,range:20,dmg:26,arc:6.3,cd:2.8,w:1,proj:1}]}});
 const INVADERS={green:'ysolde',mere:'tamsin',hearth:'corin'};const INV={active:null,pending:null,tried:{}};
 const TURRETS=[];
-const PACKS=[['hound',40,15],['hound',42,17],['hound',38,18],['hound',16,-60],['hound',18,-57],['hound',14,-63],['hound',-46,-11],['hound',-48,-8],['hound',-44,-13],['hound',84,-8],['hound',87,-6]];
-const CASTERS=[['caster',58,24],['caster',-20,-62],['caster',-62,14],['caster',6,62]];
-const CORPSES=[['corpse',5,28],['corpse',7,-52],['corpse',-63,9],['corpse',-76,-2],['corpse',70,7],['corpse',-3,66],['corpse',-12,-77]];
-const MINIS=[['barkskin',46,11],['unlit',62,27],['bogmother',-20,-72],['ashbound',-66,21],['warden',1,57]];
+const PACKS=[['hound',36,17],['hound',38,20],['hound',96,-6],['hound',98,-3],['hound',21,-69],['hound',23,-66],['hound',-46,-12],['hound',-49,-9]];
+const CASTERS=[['caster',99,15],['caster',-24,-92]];
+const CORPSES=[['corpse',-3,46],['corpse',78,31],['corpse',2,-87],['corpse',-78,-5]];
+const MINIS=[['barkskin',46,9],['unlit',62,27],['bogmother',-20,-72],['ashbound',-66,21],['warden',0,52]];
 ETYPES.brute.fidget=['flex','idle2','breath'];ETYPES.brute.wander=4;
 for(const k of['mossbrute','ashbrute','barkskin','ashbound','rootbound','ignar']){ETYPES[k].fidget=['flex','idle2','breath'];}
 for(const k of['hollow','caster','unlit','warden','ysolde','corin','tamsin','ost']){ETYPES[k].fidget=['idle2'];}
 ETYPES.hound.wander=9;ETYPES.hound.keen=1;ETYPES.hound.wSp=.9;ETYPES.caster.wander=3;
 const EN=[];
 /* every enemy has a home; the dead stay dead until you die or rest at a flame */
-const ROSTER=[['zombie',2,32],['zombie',-3,44],['zombie',-4,36],
-  ['zombie',34,-4],['husk',47,-2],['husk',66,16],['husk',71,3],['husk',84,16],['husk',74,24],['mossbrute',88,6],['husk',96,12],['husk',68,22],
-  ['zombie',-4,-34],['drowned',2,-48],['drowned',-10,-66],['drowned',7,-71],['drowned',-15,-80],['drowned',11,-80],['drowned',-4,-84],['brute',-20,-90],['drowned',16,-88],
-  ['zombie',-34,6],['burning',-47,4],['burning',-66,5],['burning',-73,15],['burning',-84,2],['burning',-76,20],['ashbrute',-90,6],['burning',-78,-4],['burning',-70,-6],
-  ['hollow',-3,82],['hollow',4,85],['hollow',-1,90]];
+const ROSTER=[['zombie',3,34],['hollow',-3,84],['hollow',5,91],
+  ['husk',74,22],['husk',88,12],['mossbrute',82,-2],
+  ['zombie',-4,-34],['drowned',8,-74],['drowned',-12,-88],['brute',18,-84],
+  ['zombie',-34,6],['burning',-74,4],['burning',-86,13],['ashbrute',-90,-15]];
 const BOSSES=[['rootbound','green'],['riverkeeper','mere'],['ignar','hearth'],['ost','tower']];
 let rosterUp=false,cleared=false;
 function spawnRoster(){clearEnemies();for(const [t,x,z] of ROSTER)spawnEnemy(t,x,z);
@@ -1300,7 +1300,7 @@ function renderFrame(){
   F.hurt.value=Math.max(FXK.hurt*.9,lowHP*.45);F.flash.value=FXK.flash;F.hitK.value=FXK.hit;
   pass(PPM.fin,null);renderer.autoClear=true;}
 /* graphics panel in the pause screen */
-function applyGfx(){if(RTS)ppSize();if(REFL.mesh){REFL.mesh.visible=PP.refl;}setGrade(PP.preset);
+function applyGfx(){if(AU.master)AU.master.gain.value=PP.vol;if(RTS)ppSize();if(REFL.mesh){REFL.mesh.visible=PP.refl;}setGrade(PP.preset);
   $('vig').style.display=PP.on&&PP.grade?'none':'';if(G.ready)scatUpdate();
   document.querySelectorAll('#gfx [data-k]').forEach(el=>{const v=PP[el.dataset.k];if(el.type==='checkbox')el.checked=!!v;else el.value=String(v);});}
 document.querySelectorAll('#gfx [data-k]').forEach(el=>el.addEventListener('change',e=>{e.stopPropagation();const k=el.dataset.k;
