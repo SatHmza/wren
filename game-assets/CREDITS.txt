@@ -23,3 +23,8 @@ Water ripple normal map (v2/waternormals.jpg): three.js examples, MIT license.
 PBR maps (roughness, metalness, AO, height, ruins normals) in terrain/arm_*.jpg and v2/*_pbr.glb:
   baked for this game from the existing textures and the Mixamo specular maps.
 Ash Hound (props/fox.glb, tinted): "Fox" glTF sample model, model by PixelMannequin, rigged and animated by @tomkranis, CC BY 4.0.
+
+Sound effects (game-assets/sfx), all CC0 from OpenGameArt.org, trimmed and normalized for the game:
+  RPG Sound Pack by artisticdude (swings, sword clashes, armor, bottle, coins, ogre and giant voices)
+  37 hits/punches by Independent.nu (body hits)
+  Monster Sound Effects 2 and Monsters or Beasts packs (zombie, hound and beast voices, roars, death cries)

@@ -3,3 +3,5 @@
 logs/
 hollowkeep-playtest-*.json
 assets/
+/*.zip
+/*.7z
