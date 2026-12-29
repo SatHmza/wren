@@ -129,7 +129,7 @@
   </div>
   <div class="go" id="resume">RESUME</div></div></div>
 <div id="start"><div class="box">
-  <h1>HOLLOW KEEP</h1><div class="sub">THE ASHBLIGHT</div><div class="sub" id="build" style="opacity:.45;font-size:11px">v3.16 · 2026-12-29</div>
+  <h1>HOLLOW KEEP</h1><div class="sub">THE ASHBLIGHT</div><div class="sub" id="build" style="opacity:.45;font-size:11px">v3.17 · 2026-12-29</div>
   <div id="startBtns"><div class="go wait" id="go">LOADING</div><div class="go" id="newg" style="display:none">NEW GAME</div></div>
   <div id="load"><i></i></div>
   <div class="keys">
@@ -775,7 +775,10 @@ async function buildProps(){
   const put=(name,x,z,ry,s,sink=.1,solid=true)=>{const S=P[name];if(!S)return;const m=new THREE.Mesh(S.geometry,occlude(S.material.clone()));S.updateWorldMatrix(true,false);m.geometry=S.geometry.clone().applyMatrix4(S.matrixWorld);
     m.material.roughness=1;m.position.set(x,groundAt(x,z)-sink,z);m.rotation.y=ry;m.scale.setScalar(s);m.castShadow=m.receiveShadow=true;scene.add(m);
     if(solid){m.geometry.computeBoundingBox();const b=m.geometry.boundingBox;const hx=(b.max.x-b.min.x)/2*s,hz=(b.max.z-b.min.z)/2*s,cx=(b.max.x+b.min.x)/2*s,cz=(b.max.z+b.min.z)/2*s;
-      addBox(x+cx*Math.cos(ry)+cz*Math.sin(ry),z-cx*Math.sin(ry)+cz*Math.cos(ry),ry,hx*.9,hz*.9);}return m;};
+      const box=(ox,oz,ex,ez)=>addBox(x+ox*Math.cos(ry)+oz*Math.sin(ry),z-ox*Math.sin(ry)+oz*Math.cos(ry),ry,ex,ez);
+      /* an arch only blocks at its two pillars, you can walk through the opening */
+      if(name==='wallArch'){if(hx>=hz){const p=hx*.24;box(cx-hx+p,cz,p,hz*.9);box(cx+hx-p,cz,p,hz*.9);}else{const p=hz*.24;box(cx,cz-hz+p,hx*.9,p);box(cx,cz+hz-p,hx*.9,p);}}
+      else box(cx,cz,hx*.9,hz*.9);}return m;};
   /* broken ring of walls around the duelling ground */
   for(let k=0;k<9;k++){const a=k/9*6.283+.3;if(Math.abs(angD(a,Math.PI/2))<.45)continue;const r=27,x=Math.cos(a)*r,z=Math.sin(a)*r;put(k%3===1?'wallArch':'wall',x,z,-a+Math.PI/2,1.5+rnd()*.3,.2+rnd()*.7);}
   [[6,-16],[-7,-15],[9,-13],[-10,-12]].forEach(([x,z],i)=>put(['tombstone1Weathered','tombstone2Weathered','tombstone5Weathered','obelisk1'][i],x,z,rnd()*.6-.3,1.3,.1));
