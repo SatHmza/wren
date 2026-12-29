@@ -110,7 +110,7 @@
   <div id="rmMain"><div class="opt" data-a="lvl">Level up</div><div class="opt" data-a="equip">Equipment</div><div class="opt" data-a="travel">Travel to another flame</div><div class="opt" data-a="time">Pass time</div><div class="opt" data-a="leave">Leave</div></div>
   <div id="rmLvl" style="display:none"><div class="sub" id="lvInfo"></div><div class="stat" id="lvStats"></div><div class="opt" data-a="back">Back</div></div>
   <div id="rmEquip" style="display:none"><div id="eqList"></div><div class="opt" data-a="back">Back</div></div>
-  <div id="rmTravel" style="display:none"><div id="tvList"></div><div class="opt" data-a="back">Back</div></div>
+  <div id="rmTravel" style="display:none"><canvas id="tvMap" width="640" height="640" style="width:min(62vh,560px);height:min(62vh,560px);cursor:pointer;display:block;margin:0 auto 6px"></canvas><div class="sub" id="tvHint" style="font-size:12px;color:var(--dim);margin-bottom:6px">Click a lit flame to travel there</div><div id="tvList" style="display:none"></div><div class="opt" data-a="back">Back</div></div>
 </div></div>
 <div class="ovl" id="mapo"><div style="text-align:center"><canvas id="mapc" width="900" height="900"></canvas><div class="sub" style="margin-top:10px;color:var(--dim);letter-spacing:.2em;font-size:12px">M  CLOSE</div></div></div>
 <div id="story"><p id="storyT"></p><small>CLICK OR SPACE TO CONTINUE</small></div>
@@ -124,12 +124,15 @@
     <span>Time of day</span><select data-k="tod"><option value="cycle">Day and night cycle</option><option value="dusk">Always dusk</option><option value="day">Always day</option><option value="night">Always night</option></select>
     <span>Grade</span><select data-k="preset"><option value="auto">Follows the time</option><option value="ashen">Ashen</option><option value="ember">Ember</option><option value="cold">Cold</option><option value="moon">Moonlight</option><option value="neutral">Neutral</option></select>
     <span>Ground detail</span><select data-k="scat"><option value="0">Off</option><option value="1">Low</option><option value="2">High</option></select>
-    <span>Volume</span><select data-k="volume"><option value="0">Off</option><option value="0.2">Low</option><option value="0.45">Medium</option><option value="0.75">High</option><option value="1">Max</option></select>
+    <span>Voices</span><select data-k="volVoice"><option value="0">Off</option><option value="0.35">Low</option><option value="0.7">Medium</option><option value="1">High</option><option value="1.4">Max</option></select>
+    <span>Effects</span><select data-k="volSfx"><option value="0">Off</option><option value="0.35">Low</option><option value="0.7">Medium</option><option value="1">High</option><option value="1.4">Max</option></select>
+    <span>Ambience</span><select data-k="volAmb"><option value="0">Off</option><option value="0.35">Low</option><option value="0.7">Medium</option><option value="1">High</option><option value="1.4">Max</option></select>
+    <span>Master volume</span><select data-k="volume"><option value="0">Off</option><option value="0.2">Low</option><option value="0.45">Medium</option><option value="0.75">High</option><option value="1">Max</option></select>
     <span>Resolution</span><select data-k="scale"><option value="0.6">60%</option><option value="0.8">80%</option><option value="1">100%</option></select>
   </div>
   <div class="go" id="resume">RESUME</div></div></div>
 <div id="start"><div class="box">
-  <h1>HOLLOW KEEP</h1><div class="sub">THE ASHBLIGHT</div><div class="sub" id="build" style="opacity:.45;font-size:11px">v3.20 · 2026-12-29</div>
+  <h1>HOLLOW KEEP</h1><div class="sub">THE ASHBLIGHT</div><div class="sub" id="build" style="opacity:.45;font-size:11px">v3.22 · 2026-12-29</div>
   <div id="startBtns"><div class="go wait" id="go">LOADING</div><div class="go" id="newg" style="display:none">NEW GAME</div></div>
   <div id="load"><i></i></div>
   <div class="keys">
@@ -167,7 +170,7 @@ renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFi
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 document.body.prepend(renderer.domElement);
 /* graphics settings (saved per browser) */
-const PP={volume:.45,on:true,scale:1,bloom:true,rays:true,vol:true,refl:true,grade:true,scat:2,tod:'cycle',preset:'auto',msaa:true};
+const PP={volume:.45,volVoice:1,volSfx:1,volAmb:1,on:true,scale:1,bloom:true,rays:true,vol:true,refl:true,grade:true,scat:2,tod:'cycle',preset:'auto',msaa:true};
 try{Object.assign(PP,JSON.parse(localStorage.getItem('hk3_gfx')||'{}'));}catch(e){}
 function saveGfx(){try{localStorage.setItem('hk3_gfx',JSON.stringify(PP));}catch(e){}}
 const FXK={hurt:0,hit:0,flash:0};
@@ -185,11 +188,12 @@ const loadT=(u,srgb,rep)=>{const t=texL.load(BASE+u);if(srgb)t.colorSpace=THREE.
 /* ============================ audio ============================ */
 const AU={ctx:null,master:null};
 function audioInit(){if(AU.ctx)return;try{const c=new (window.AudioContext||window.webkitAudioContext)();AU.ctx=c;AU.master=c.createGain();AU.master.gain.value=PP.volume??.45;AU.master.connect(c.destination);
+  AU.bus={};for(const [k,pk] of[['voice','volVoice'],['sfx','volSfx'],['amb','volAmb']]){const g=c.createGain();g.gain.value=PP[pk]??1;g.connect(AU.master);AU.bus[k]=g;}
   const nb=c.createBuffer(1,c.sampleRate*2,c.sampleRate),d=nb.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;AU.noise=nb;
   loadSounds();}catch(e){}}
 function noise(dur,f0,f1,q,vol,type='bandpass',delay=0){const c=AU.ctx;if(!c)return;const t=c.currentTime+delay,s=c.createBufferSource();s.buffer=AU.noise;const f=c.createBiquadFilter();f.type=type;f.Q.value=q;f.frequency.setValueAtTime(f0,t);f.frequency.exponentialRampToValueAtTime(Math.max(30,f1),t+dur);
-  const g=c.createGain();g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+Math.min(.02,dur*.2));g.gain.exponentialRampToValueAtTime(.0001,t+dur);s.connect(f).connect(g).connect(AU.master);s.start(t,Math.random()*1.5);s.stop(t+dur+.05);}
-function tone(f0,f1,dur,vol,type='sine',delay=0){const c=AU.ctx;if(!c)return;const t=c.currentTime+delay,o=c.createOscillator();o.type=type;o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(Math.max(20,f1),t+dur);const g=c.createGain();g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g).connect(AU.master);o.start(t);o.stop(t+dur+.05);}
+  const g=c.createGain();g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+Math.min(.02,dur*.2));g.gain.exponentialRampToValueAtTime(.0001,t+dur);s.connect(f).connect(g).connect(AU.bus?AU.bus.sfx:AU.master);s.start(t,Math.random()*1.5);s.stop(t+dur+.05);}
+function tone(f0,f1,dur,vol,type='sine',delay=0){const c=AU.ctx;if(!c)return;const t=c.currentTime+delay,o=c.createOscillator();o.type=type;o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(Math.max(20,f1),t+dur);const g=c.createGain();g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g).connect(AU.bus?AU.bus.sfx:AU.master);o.start(t);o.stop(t+dur+.05);}
 /* recorded sounds: combat, steps, voices and ambience from 0 A.D. (Wildfire Games, CC BY-SA 3.0), the rest CC0 from OpenGameArt.
    Each name has variants; anything missing falls back to the synth below */
 const SND={buf:{},list:{hitl:6,hith:6,zomb:6,brute:4,hound:5,roar:2,death:4,invade:1,demon:1,swing:4,swingh:3,clash:6,shield:6,step:8,stepg:8,hurt:4,thud:3,fire:1,armor:3,drink:1,ember:1,magic:1,charge:1,splash:1,chest:1,amb_wind:1,amb_river:1,amb_birds:1,amb_fire:1},loading:false};
@@ -204,7 +208,7 @@ function loadSoundFiles(){const c=AU.ctx;
 const _sp=new THREE.Vector3();
 const AMB={};
 function ambUpdate(dt){const c=AU.ctx;if(!c)return;for(const k of['wind','river','birds','fire']){if(AMB[k]||!SND.buf['amb_'+k]||!SND.buf['amb_'+k].length)continue;
-    const s=c.createBufferSource();s.buffer=SND.buf['amb_'+k][0];s.loop=true;const g=c.createGain();g.gain.value=0;s.connect(g).connect(AU.master);s.start(0,Math.random()*s.buffer.duration);AMB[k]=g;}
+    const s=c.createBufferSource();s.buffer=SND.buf['amb_'+k][0];s.loop=true;const g=c.createGain();g.gain.value=0;s.connect(g).connect(AU.master);s.start(0,Math.random()*s.buffer.duration);g.disconnect();g.connect(AU.bus.amb);AMB[k]=g;}
   const cx=camera.position.x,cz=camera.position.z;riverAt(cx,cz);let fd=1e9;for(const F of FLAMES)if(F.lit)fd=Math.min(fd,Math.hypot(F.x-cx,F.z-cz));
   const tgt={wind:.55+.25*clamp(Math.hypot(cx,cz)/120,0,1),river:clamp(1-(RV.d-4)/40,0,1)*.9,birds:(1-(TOD.night||0))*(FIGHT.boss?0:.5)*clamp(1-Math.abs(Math.hypot(cx,cz)-70)/80,.3,1),fire:clamp(1-(fd-2)/14,0,1)*.8};
   for(const k in AMB){const g=AMB[k].gain;g.value+=((tgt[k]||0)-g.value)*Math.min(1,dt*1.5);}}
@@ -212,7 +216,8 @@ function play(k,o={}){const c=AU.ctx,L=SND.buf[k];if(!c||!L||!L.length)return fa
   let vol=o.vol==null?1:o.vol,pan=0;if(o.x!=null){const dx=o.x-camera.position.x,dz=o.z-camera.position.z,d=Math.hypot(dx,dz);vol*=Math.pow(clamp(1-d/(o.range||45),0,1),1.4);if(vol<.01)return true;
     _sp.set(Math.cos(CAM.yaw),0,-Math.sin(CAM.yaw));pan=clamp((dx*_sp.x+dz*_sp.z)/(d||1),-1,1)*.7;}
   const src=c.createBufferSource();src.buffer=buf;src.playbackRate.value=(o.rate||1)*(1+(Math.random()-.5)*2*(o.vary==null?.06:o.vary));
-  const g=c.createGain();g.gain.value=vol;let n=src.connect(g);if(c.createStereoPanner&&pan){const P2=c.createStereoPanner();P2.pan.value=pan;n=n.connect(P2);}n.connect(AU.master);src.start(c.currentTime+(o.delay||0));return true;}
+  const g=c.createGain();g.gain.value=vol;let n=src.connect(g);if(c.createStereoPanner&&pan){const P2=c.createStereoPanner();P2.pan.value=pan;n=n.connect(P2);}n.connect(AU.bus?AU.bus[o.bus||(VOICE_K.has(k)?'voice':k.startsWith('amb_')?'amb':'sfx')]:AU.master);src.start(c.currentTime+(o.delay||0));return true;}
+const VOICE_K=new Set(['zomb','brute','hound','roar','death','demon']);
 /* enemy voices by body type; knights stay silent */
 function voice(e,kind){const T=e.T;const fam=T.voice||({zombie:'zomb',brute:'brute',boss:'brute',hound:'hound'})[T.asset];if(!fam)return;
   const big=T.scale>1.35;let rate=fam==='brute'?(T.asset==='boss'?.82:big?.9:1):fam==='zomb'?(big?.82:1):1;
@@ -445,7 +450,7 @@ const ADMIN={on:false,buf:''};
 function setAdmin(v){ADMIN.on=v===undefined?!ADMIN.on:!!v;let t=$('admintag');if(!t){t=document.createElement('div');t.id='admintag';t.style.cssText='position:fixed;left:50%;top:8px;transform:translateX(-50%);font:12px monospace;letter-spacing:.2em;color:#ff5a3a;pointer-events:none;z-index:40';document.body.appendChild(t);}
   t.textContent=ADMIN.on?'ADMIN MODE':'';
   if(G.ready&&WPN.mount){if(ADMIN.on){if(ST.wpn!=='godblade')ADMIN.prev=ST.wpn;if(!ST.weapons.includes('godblade'))ST.weapons.push('godblade');equipWeapon('godblade',true);
-      for(const F of FLAMES){F.lit=true;if(!ST.lit.includes(F.id))ST.lit.push(F.id);}save();toast('Admin Blade equipped, every flame lit for fast travel');}
+      for(const F of FLAMES){F.lit=true;if(!ST.lit.includes(F.id))ST.lit.push(F.id);}fogReveal(0,0,999);fogSave();save();toast('Admin Blade equipped, every flame lit for fast travel');}
     else{ST.weapons=ST.weapons.filter(w=>w!=='godblade');equipWeapon(ADMIN.prev&&ADMIN.prev!=='godblade'?ADMIN.prev:'longsword',true);save();}}
   return ADMIN.on;}
 addEventListener('keydown',e=>{if(!e.key||e.key.length!==1)return;ADMIN.buf=(ADMIN.buf+e.key.toLowerCase()).slice(-6);if(ADMIN.buf==='iamost'){ADMIN.buf='';setAdmin();}});
@@ -1075,11 +1080,11 @@ function playerHits(A){const w=W();for(const e of EN){if(!e.alive||PL.hitList.ha
   strikeNooks(A);}
 
 /* ============================ progression ============================ */
-const ST0={cleared:[],weapons:['longsword'],wpn:'longsword',chests:[],invaders:[],secrets:[],minis:[],lvl:1,vig:0,end:0,str:0,embers:0,shards:[],lit:['hub'],bosses:[],last:'hub',lost:null,visited:[],done:false,intro:false};
+const ST0={cleared:[],weapons:['longsword'],wpn:'longsword',chests:[],invaders:[],secrets:[],minis:[],lvl:1,vig:0,end:0,str:0,embers:0,shards:[],lit:['hub'],bosses:[],last:'hub',lost:null,visited:[],done:false,intro:false,fog:''};
 const ST=JSON.parse(JSON.stringify(ST0));
 function loadSave(){try{const d=JSON.parse(localStorage.getItem('hk2_save')||'null');if(d&&typeof d==='object'&&d.lit){Object.assign(ST,d);if(!ST.lvl)ST.lvl=1+(ST.vig||0)+(ST.end||0)+(ST.str||0);for(const k of['minis','invaders','secrets','chests','cleared'])if(!ST[k])ST[k]=[];if(!ST.weapons)ST.weapons=['longsword'];if(!ST.wpn)ST.wpn='longsword';return true;}}catch(e){}return false;}
 const hasRelic=k=>(k==='stoneheart'&&ST.secrets.includes('n1'))||ST.minis.some(m=>Object.values(ETYPES).find(T=>T.mini===m&&T.relic===k));
-function save(){ST.embers=PL.embers;ST.hour=CLOCK.h;try{localStorage.setItem('hk2_save',JSON.stringify(ST));}catch(e){}}
+function save(){if(FOG.grid)fogSave();ST.embers=PL.embers;ST.hour=CLOCK.h;try{localStorage.setItem('hk2_save',JSON.stringify(ST));}catch(e){}}
 function applyStats(){PL.hpMax=100+ST.vig*9;PL.stMax=100+ST.end*7;PL.dmgMul=(1+strBonus())*(hasRelic('charm')?1.1:1);PL.flMax=3+ST.shards.length;
   $('hpBar').style.width=clamp(62+(PL.hpMax-100)*.28,62,100)+'%';$('stBar').style.width=clamp(52+(PL.stMax-100)*.3,52,92)+'%';
   FLAMES.forEach(f=>{f.lit=ST.lit.includes(f.id);});updRunes();}
@@ -1138,8 +1143,7 @@ function lockMouse(){try{const r=renderer.domElement.requestPointerLock();if(r&&
 function openRest(F){MENU.F=F;G.menu=true;G.playing=false;unlockMouse();$('rmT').textContent=F.name.toUpperCase();const rl=Object.keys(RELICS).filter(hasRelic).map(k=>RELICS[k].name);$('rmS').innerHTML='Embers held: '+PL.embers+(rl.length?'<br><span style="font-size:12px">Relics: '+rl.join(' · ')+'</span>':'');showRest('rmMain');$('restm').classList.add('on');}
 function showRest(id){['rmMain','rmLvl','rmTravel','rmEquip'].forEach(k=>$(k).style.display=k===id?'':'none');if(id==='rmEquip')drawEquip();
   if(id==='rmLvl')drawLvl();
-  if(id==='rmTravel'){const L=$('tvList');L.innerHTML='';FLAMES.filter(f=>f.lit&&f!==MENU.F).forEach(f=>{const d=document.createElement('div');d.className='opt';d.textContent=f.name;d.onclick=()=>travelTo(f);L.appendChild(d);});
-    if(!L.children.length)L.innerHTML='<div class="sub">You have not lit any other flame yet.</div>';}}
+  if(id==='rmTravel')drawTravelMap();}
 function drawLvl(){const c=lvlCost(),can=PL.embers>=c;$('lvInfo').textContent=`Level ${ST.lvl}   ·   Embers ${PL.embers}   ·   Next level costs ${c}`;
   const rows=[['Vigor','vig',`Health ${100+ST.vig*9}`],['Endurance','end',`Stamina ${100+ST.end*7}`],['Strength','str',`Damage +${Math.round(strBonus()*100)}%`]];
   $('lvStats').innerHTML=rows.map(([n,k,v])=>`<span>${n}</span><span>${10+ST[k]}</span><span class="v">${v}</span><span class="pl${can?'':' dis'}" data-k="${k}">+</span>`).join('');
@@ -1153,21 +1157,56 @@ const AREA={cur:null,t:0};
 function areaTitle(t,sub){$('areaT').textContent=t;$('areaS').textContent=sub||'';$('area').classList.add('on');clearTimeout(AREA.to);AREA.to=setTimeout(()=>$('area').classList.remove('on'),3800);}
 function areaCheck(){const r=regionAt(PL.x,PL.z);if(!r||r===AREA.cur)return;AREA.cur=r;if(!ST.visited.includes(r.key)){ST.visited.push(r.key);save();areaTitle(r.name.toUpperCase(),r.god?('Once the domain of '+r.god):'');}}
 /* the map */
-function drawMap(){const c=$('mapc'),x=c.getContext('2d'),W=c.width,S=W/290,ox=W/2,oz=W/2;const P2=(wx,wz)=>[ox+wx*S,oz-wz*S];
-  x.fillStyle='#14110d';x.fillRect(0,0,W,W);const g=x.createRadialGradient(ox,oz,40,ox,oz,W*.55);g.addColorStop(0,'rgba(70,58,40,.5)');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(0,0,W,W);
-  x.strokeStyle='rgba(216,180,106,.25)';x.lineWidth=5*S/3;x.setLineDash([6,8]);for(const Pp of PATHS){x.beginPath();Pp.forEach(([a,b],i)=>{const [u,v]=P2(a,b);i?x.lineTo(u,v):x.moveTo(u,v);});x.stroke();}x.setLineDash([]);
-  x.strokeStyle='rgba(110,150,160,.45)';x.lineWidth=7*S/3;x.beginPath();RIVER.P.forEach(([a,b],i)=>{const [u,v]=P2(a,b);i?x.lineTo(u,v):x.moveTo(u,v);});x.stroke();
-  x.textAlign='center';x.font=`${Math.round(W/40)}px Georgia`;
-  for(const k of ['hub',...RKEYS]){const R=REG[k];const seen=ST.visited.includes(k);const [u,v]=P2(R.x,R.z);x.beginPath();x.arc(u,v,R.r*S,0,6.283);
-    x.fillStyle=seen?'rgba(120,100,70,.22)':'rgba(60,55,50,.15)';x.fill();x.strokeStyle=seen?'rgba(216,180,106,.5)':'rgba(160,150,130,.18)';x.lineWidth=1.5;x.stroke();
-    x.fillStyle=seen?'#e6d6b4':'#6d6455';x.fillText(seen?R.name:'???',u,v-R.r*S-10);
-    if(R.boss&&seen){const [bu,bv]=P2(R.boss.x,R.boss.z);const dead=ST.bosses.includes(k);x.fillStyle=dead?'#6d6455':'#b0382a';x.beginPath();x.arc(bu,bv,6,0,6.283);x.fill();if(dead){x.strokeStyle='#e6d6b4';x.beginPath();x.moveTo(bu-6,bv-6);x.lineTo(bu+6,bv+6);x.stroke();}}}
-  for(const [t,mx,mz] of MINIS){if(!ST.minis.includes(ETYPES[t].mini))continue;const [u,v]=P2(mx,mz);x.strokeStyle='#a99f8c';x.lineWidth=2;x.beginPath();x.moveTo(u-4,v-4);x.lineTo(u+4,v+4);x.moveTo(u+4,v-4);x.lineTo(u-4,v+4);x.stroke();}
-  {const [u,v]=P2(TOWER.x,TOWER.z);x.fillStyle='#ff8a3a';x.beginPath();x.arc(u,v,10,0,6.283);x.fill();x.fillStyle='#e6d6b4';x.fillText('The Tower',u,v-16);}
-  for(const f of FLAMES){const [u,v]=P2(f.x,f.z);x.fillStyle=f.lit?'#ffb050':'#5a5248';x.beginPath();x.moveTo(u,v-8);x.lineTo(u+5,v+5);x.lineTo(u-5,v+5);x.closePath();x.fill();}
-  if(ST.lost){const [u,v]=P2(ST.lost.x,ST.lost.z);x.fillStyle='#ffd38a';x.beginPath();x.arc(u,v,4,0,6.283);x.fill();}
-  {const [u,v]=P2(PL.x,PL.z);x.save();x.translate(u,v);x.rotate(-PL.face+Math.PI);x.fillStyle='#fff';x.beginPath();x.moveTo(0,-10);x.lineTo(7,8);x.lineTo(-7,8);x.closePath();x.fill();x.restore();}}
-function toggleMap(){const o=$('mapo');if(o.classList.contains('on')){o.classList.remove('on');G.playing=true;clock.getDelta();}else{drawMap();o.classList.add('on');G.playing=false;}}
+/* the map: painted once from the terrain itself (hill shading, ground layers, water, woods), then hidden under
+   fog until you have walked near. Explored cells are kept in the save as a 64 x 64 grid. */
+const FOG={N:64,span:300,grid:null,next:0,img:null};
+function fogLoad(){const n=FOG.N*FOG.N;FOG.grid=new Uint8Array(n);const s=ST.fog||'';for(let i=0;i<n&&i<s.length;i++)FOG.grid[i]=s.charCodeAt(i)===49?1:0;
+  if(!s){for(const f of FLAMES)if(f.lit)fogReveal(f.x,f.z,26);for(const k of ST.visited){const R=REG[k];if(R)fogReveal(R.x,R.z,R.r+10);}}}
+function fogSave(){let s='';for(let i=0;i<FOG.grid.length;i++)s+=FOG.grid[i]?'1':'0';ST.fog=s;}
+function fogReveal(x,z,r){if(!FOG.grid)fogLoad();const N=FOG.N,c=FOG.span/N,h=FOG.span/2;let ch=false;
+  for(let i=Math.max(0,Math.floor((x-r+h)/c));i<=Math.min(N-1,Math.floor((x+r+h)/c));i++)for(let j=Math.max(0,Math.floor((z-r+h)/c));j<=Math.min(N-1,Math.floor((z+r+h)/c));j++){
+    const cx=-h+(i+.5)*c,cz=-h+(j+.5)*c;if(Math.hypot(cx-x,cz-z)<r&&!FOG.grid[j*N+i]){FOG.grid[j*N+i]=1;ch=true;}}return ch;}
+function fogTick(){if(G.time<FOG.next)return;FOG.next=G.time+.5;if(fogReveal(PL.x,PL.z,24)){FOG.dirty=true;}if(FOG.dirty&&G.time>(FOG.saveT||0)){FOG.saveT=G.time+8;FOG.dirty=false;save();}}
+function mapPaint(){if(FOG.img)return FOG.img;const RES=256,c=document.createElement('canvas');c.width=c.height=RES;const x=c.getContext('2d'),im=x.createImageData(RES,RES),d=im.data,h=FOG.span/2,st=FOG.span/RES;
+  const Hs=new Float32Array((RES+2)*(RES+2));for(let j=-1;j<=RES;j++)for(let i=-1;i<=RES;i++)Hs[(j+1)*(RES+2)+i+1]=H(-h+(i+.5)*st,h-(j+.5)*st);
+  for(let j=0;j<RES;j++)for(let i=0;i<RES;i++){const wx=-h+(i+.5)*st,wz=h-(j+.5)*st,hh=Hs[(j+1)*(RES+2)+i+1],gx=Hs[(j+1)*(RES+2)+i+2]-Hs[(j+1)*(RES+2)+i],gz=Hs[j*(RES+2)+i+1]-Hs[(j+2)*(RES+2)+i+1];
+    const S=splatAt(wx,wz),T=tintAt(wx,wz);let r=S[0]*.42+S[1]*.2+S[2]*.56,g=S[0]*.43+S[1]*.22+S[2]*.52,b=S[0]*.27+S[1]*.15+S[2]*.44;r*=T[0];g*=T[1];b*=T[2];
+    const sh=clamp(.82+(-gx+gz)*.12/st,.45,1.3);r*=sh;g*=sh;b*=sh;const rv=riverAt(wx,wz),M=REG.mere;
+    if((rv.d<rvCw(rv.s)+.6)||(hh<M.water-.05&&Math.hypot(wx-M.x,wz-M.z)<48)){r=.2;g=.27;b=.3;}
+    const k=(j*RES+i)*4;d[k]=clamp(r,0,1)*255;d[k+1]=clamp(g,0,1)*255;d[k+2]=clamp(b,0,1)*255;d[k+3]=255;}
+  x.putImageData(im,0,0);x.fillStyle='rgba(16,24,12,.55)';const P=(a,b)=>[(a+h)/st,(h-b)/st];for(const L of TREES.grid.values())for(const t of L){const [u,v]=P(t.x,t.z);x.fillRect(u-.6,v-.6,1.3,1.3);}
+  return FOG.img=c;}
+function drawMap(c,opt={}){c=c||$('mapc');if(!FOG.grid)fogLoad();const x=c.getContext('2d'),W=c.width,S=W/FOG.span,ox=W/2,oz=W/2,P2=(wx,wz)=>[ox+wx*S,oz-wz*S],N=FOG.N,cell=W/N;
+  const seen=(wx,wz)=>{const i=Math.floor((wx+FOG.span/2)/FOG.span*N),j=Math.floor((wz+FOG.span/2)/FOG.span*N);return i>=0&&j>=0&&i<N&&j<N&&FOG.grid[j*N+i];};
+  x.fillStyle='#14110d';x.fillRect(0,0,W,W);x.imageSmoothingEnabled=true;x.globalAlpha=.92;x.drawImage(mapPaint(),0,0,W,W);x.globalAlpha=1;
+  /* warm parchment grade */
+  x.globalCompositeOperation='multiply';x.fillStyle='#c8b08a';x.fillRect(0,0,W,W);x.globalCompositeOperation='source-over';
+  x.strokeStyle='rgba(230,200,140,.45)';x.lineWidth=2.2*S;x.setLineDash([6,8]);for(const Pp of PATHS){x.beginPath();Pp.forEach(([a,b],i)=>{const [u,v]=P2(a,b);i?x.lineTo(u,v):x.moveTo(u,v);});x.stroke();}x.setLineDash([]);
+  /* fog: unexplored cells under drifting cloud, with soft edges */
+  {const f=document.createElement('canvas');f.width=f.height=N;const fx=f.getContext('2d'),id=fx.createImageData(N,N);for(let j=0;j<N;j++)for(let i=0;i<N;i++){const k=((N-1-j)*N+i)*4;id.data[k]=id.data[k+1]=id.data[k+2]=0;id.data[k+3]=FOG.grid[j*N+i]?0:255;}fx.putImageData(id,0,0);
+    const g=document.createElement('canvas');g.width=g.height=W;const gx=g.getContext('2d');gx.filter=`blur(${Math.round(cell*.9)}px)`;gx.drawImage(f,-cell,-cell,W+cell*2,W+cell*2);gx.filter='none';
+    gx.globalCompositeOperation='source-in';gx.fillStyle='#1b1915';gx.fillRect(0,0,W,W);gx.globalCompositeOperation='source-atop';
+    let sd=7;const rr0=()=>{sd=(sd*1664525+1013904223)>>>0;return sd/4294967296;};for(let k=0;k<70;k++){const cx=rr0()*W,cy=rr0()*W,rr=W*(.05+rr0()*.12),gr=gx.createRadialGradient(cx,cy,0,cx,cy,rr);gr.addColorStop(0,'rgba(120,112,98,.22)');gr.addColorStop(1,'rgba(120,112,98,0)');gx.fillStyle=gr;gx.fillRect(cx-rr,cy-rr,rr*2,rr*2);}gx.globalCompositeOperation='source-over';
+    x.drawImage(g,0,0);}
+  const vg=x.createRadialGradient(ox,oz,W*.3,ox,oz,W*.72);vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(0,0,0,.65)');x.fillStyle=vg;x.fillRect(0,0,W,W);
+  x.textAlign='center';x.font=`${Math.round(W/38)}px Georgia`;x.shadowColor='rgba(0,0,0,.8)';x.shadowBlur=6;
+  for(const k of ['hub',...RKEYS]){const R=REG[k];if(!ST.visited.includes(k)||!seen(R.x,R.z))continue;const [u,v]=P2(R.x,R.z);x.fillStyle='#ecdcb8';x.fillText(R.name,u,v-R.r*S*.55);
+    if(R.boss&&seen(R.boss.x,R.boss.z)){const [bu,bv]=P2(R.boss.x,R.boss.z);const dead=ST.bosses.includes(k);x.fillStyle=dead?'#6d6455':'#b0382a';x.beginPath();x.arc(bu,bv,6*W/900,0,6.283);x.fill();if(dead){x.strokeStyle='#e6d6b4';x.lineWidth=2;x.beginPath();x.moveTo(bu-6,bv-6);x.lineTo(bu+6,bv+6);x.stroke();}}}
+  for(const [t,mx,mz] of MINIS){if(!ST.minis.includes(ETYPES[t].mini)||!seen(mx,mz))continue;const [u,v]=P2(mx,mz);x.strokeStyle='#a99f8c';x.lineWidth=2;x.beginPath();x.moveTo(u-4,v-4);x.lineTo(u+4,v+4);x.moveTo(u+4,v-4);x.lineTo(u-4,v+4);x.stroke();}
+  {const [u,v]=P2(TOWER.x,TOWER.z);x.fillStyle='#ff8a3a';x.beginPath();x.arc(u,v,9*W/900,0,6.283);x.fill();if(seen(TOWER.x,TOWER.z-20)||ST.visited.includes('tower')){x.fillStyle='#ecdcb8';x.fillText('The Burning Tower',u,v-16);}}
+  const spots=[];for(const f of FLAMES){if(!f.lit&&!seen(f.x,f.z))continue;const [u,v]=P2(f.x,f.z),hot=opt.hover===f,r=(opt.travel&&f.lit&&f!==MENU.F?11:7)*W/640*(hot?1.35:1);
+    if(opt.travel&&f.lit&&f!==MENU.F){const gr=x.createRadialGradient(u,v,0,u,v,r*3);gr.addColorStop(0,'rgba(255,170,70,.55)');gr.addColorStop(1,'rgba(255,170,70,0)');x.fillStyle=gr;x.fillRect(u-r*3,v-r*3,r*6,r*6);spots.push({f,u,v});}
+    x.fillStyle=f.lit?(f===MENU.F&&opt.travel?'#fff1c8':'#ffb050'):'#6a6258';x.beginPath();x.moveTo(u,v-r);x.lineTo(u+r*.65,v+r*.6);x.lineTo(u-r*.65,v+r*.6);x.closePath();x.fill();
+    if(opt.travel&&(hot||f===MENU.F)){x.fillStyle=hot?'#ffe2a8':'#cbbd9c';x.fillText(f===MENU.F?'You rest here':f.name,u,v-r-8);}}
+  if(ST.lost&&seen(ST.lost.x,ST.lost.z)){const [u,v]=P2(ST.lost.x,ST.lost.z);x.fillStyle='#ffd38a';x.beginPath();x.arc(u,v,4,0,6.283);x.fill();}
+  if(!opt.travel){const [u,v]=P2(PL.x,PL.z);x.save();x.translate(u,v);x.rotate(-PL.face+Math.PI);x.fillStyle='#fff';x.beginPath();x.moveTo(0,-10);x.lineTo(7,8);x.lineTo(-7,8);x.closePath();x.fill();x.restore();}
+  x.shadowBlur=0;return spots;}
+/* fast travel on the map: hover a lit flame to see its name, click to go */
+{const c=$('tvMap');let spots=[],hover=null;const pick=e=>{const r=c.getBoundingClientRect(),mx=(e.clientX-r.left)/r.width*c.width,my=(e.clientY-r.top)/r.height*c.height;let b=null,bd=26;for(const s of spots){const d=Math.hypot(s.u-mx,s.v-my);if(d<bd){bd=d;b=s.f;}}return b;};
+  c.addEventListener('mousemove',e=>{const f=pick(e);if(f!==hover){hover=f;spots=drawMap(c,{travel:true,hover});$('tvHint').textContent=f?'Travel to '+f.name:'Click a lit flame to travel there';}});
+  c.addEventListener('click',e=>{const f=pick(e);if(f)travelTo(f);});
+  window.drawTravelMap=()=>{hover=null;spots=drawMap(c,{travel:true});$('tvHint').textContent=spots.length?'Click a lit flame to travel there':'You have not lit any other flame yet.';};}
+function toggleMap(){const o=$('mapo');if(o.classList.contains('on')){o.classList.remove('on');G.playing=true;clock.getDelta();}else{fogReveal(PL.x,PL.z,24);drawMap();o.classList.add('on');G.playing=false;}}
 addEventListener('keydown',e=>{if(e.code==='KeyM'&&G.ready&&!G.menu&&$('start').style.display==='none'&&!$('story').classList.contains('on')&&!$('pause').classList.contains('on'))toggleMap();});
 /* story screens: intro, ending */
 const STORY={lines:[],i:0,done:null,timer:0};
@@ -1978,7 +2017,7 @@ function renderFrame(){
   F.hurt.value=Math.max(FXK.hurt*.9,lowHP*.45);F.flash.value=FXK.flash;F.hitK.value=FXK.hit;
   pass(PPM.fin,null);renderer.autoClear=true;}
 /* graphics panel in the pause screen */
-function applyGfx(){if(typeof TOD!=='undefined'&&PP.preset!=='auto')setGrade(PP.preset);else if(TOD.grade)setGrade(TOD.grade);if(AU.master)AU.master.gain.value=PP.volume??.45;if(RTS)ppSize();if(REFL.mesh){REFL.mesh.visible=PP.refl;}setGrade(PP.preset);
+function applyGfx(){if(typeof TOD!=='undefined'&&PP.preset!=='auto')setGrade(PP.preset);else if(TOD.grade)setGrade(TOD.grade);if(AU.master)AU.master.gain.value=PP.volume??.45;if(AU.bus){AU.bus.voice.gain.value=PP.volVoice??1;AU.bus.sfx.gain.value=PP.volSfx??1;AU.bus.amb.gain.value=PP.volAmb??1;}if(RTS)ppSize();if(REFL.mesh){REFL.mesh.visible=PP.refl;}setGrade(PP.preset);
   $('vig').style.display=PP.on&&PP.grade?'none':'';if(G.ready)scatUpdate();
   document.querySelectorAll('#gfx [data-k]').forEach(el=>{const v=PP[el.dataset.k];if(el.type==='checkbox')el.checked=!!v;else el.value=String(v);});}
 document.querySelectorAll('#gfx [data-k]').forEach(el=>el.addEventListener('change',e=>{e.stopPropagation();const k=el.dataset.k;
@@ -1993,7 +2032,7 @@ function tick(dt){G.time+=dt;readPad();if(ADMIN.on){PL.st=PL.stMax;PL.fp=PL.fpMa
   const hs=G.hitstop>0;G.hitstop=Math.max(0,G.hitstop-dt);const adt=hs?dt*.06:dt;
   plUpdate(adt);updEnemies(adt);P.mixer.update(adt);for(const e of EN)if(e.a.o.visible)e.a.mixer.update(adt);postPose();roninUpdate(dt);
   camUpdate(dt);updParticles(dt);WIND.value+=dt;
-  if(RIVW.tex)RIVW.tex.offset.y+=dt*.22;PROC.s+=dt*PROC.speed;
+  if(RIVW.tex)RIVW.tex.offset.y+=dt*.22;PROC.s+=dt*PROC.speed;fogTick();
   for(const f of FIRES){const on=!f.flame||f.flame.lit;for(const c of f.fx){c.m.visible=on;if(on){c.ph+=dt*9;c.m.scale.set(1,.75+.35*Math.abs(Math.sin(c.ph)),1);}}if(f.flame&&f.flame.ember)f.flame.ember.visible=!on;}
   if(TOWERM.fx)for(const c of TOWERM.fx){c.ph+=dt*4;c.m.scale.set(1,.8+.3*Math.abs(Math.sin(c.ph)),1);}
   for(const sh of SHARDS)if(sh.m&&sh.m.visible){sh.m.rotation.y+=dt*1.5;sh.m.position.y=sh.y+.9+Math.sin(G.time*2+sh.x)*.08;}
@@ -2010,7 +2049,7 @@ function tick(dt){G.time+=dt;readPad();if(ADMIN.on){PL.st=PL.stMax;PL.fp=PL.fpMa
   hudUpdate(dt);pressed.clear();}
 function frame(){if(!G.manual)requestAnimationFrame(frame);const dt=Math.min(.05,clock.getDelta());if(G.ready&&G.playing)tick(dt);else if(G.ready){camUpdate(dt);G.time+=dt;SCAT.time.value=G.time;WIND.value+=dt;}
   if(G.ready)renderFrame();G.fpsN++;G.fpsT+=dt;if(G.fpsT>1){$('fps').textContent=G.fpsN+' fps';G.fpsN=0;G.fpsT=0;}}
-G.tick=tick;G.admin=setAdmin;G.PROC=PROC;G.THREE=THREE;G.RONIN=RONIN;G.terrUpdate=terrUpdate;G.grassUpdate=grassUpdate;G.scene=scene;G.renderer=renderer;G.TERR=TERR;G.TREES=TREES;G.GRASS=GRASS;G.riverAt=riverAt;G.H=H;G.terrToggleDebug=terrToggleDebug;G.render=renderFrame;G.PP=PP;G.applyGfx=applyGfx;G.applyTOD=applyTOD;G.RTS=()=>RTS;G.SCAT=SCAT;G.PUD=PUD;G.spawnRoster=spawnRoster;G.ST=ST;G.REG=REG;G.FIGHT=FIGHT;G.FLAMES=FLAMES;G.placeGrass=placeGrass;G.hazard=hazard;G.enemyHurt=enemyHurt;G.updRunes=updRunes;G.TOWERM=TOWERM;G.ground=groundAt;G.PPROJ=PPROJ;G.SPIKES=SPIKES;G.W=W;G.enemyStrike=enemyStrike;G.getP=()=>P;G.openChest=openChest;G.equipWeapon=equipWeapon;G.useSkill=useSkill;G.CHESTS=CHESTS;G.CLOCK=CLOCK;G.updTime=updTime;G.spawnEnemy=spawnEnemy;G.SND=SND;G.audioInit=audioInit;G.play=play;G.NOOKS=NOOKS;G.INV=INV;G.ETYPES=ETYPES;G.restAt=restAt;G.keeperTalk=keeperTalk;G.drawMap=drawMap;G.TOD=()=>TOD;G.PL=PL;G.EN=EN;G.CAM=CAM;G.keys=keys;G.mouse=mouse;G.pressed=pressed;G.spawnEnemy=spawnEnemy;G.toggleLock=toggleLock;G.startAttack=startAttack;G.LIGHT=LIGHT;G.HEAVY=HEAVY;G.ASSETS=ASSETS;
+G.tick=tick;G.admin=setAdmin;G.FOG=FOG;G.fogReveal=fogReveal;G.PROC=PROC;G.THREE=THREE;G.RONIN=RONIN;G.terrUpdate=terrUpdate;G.grassUpdate=grassUpdate;G.scene=scene;G.renderer=renderer;G.TERR=TERR;G.TREES=TREES;G.GRASS=GRASS;G.riverAt=riverAt;G.H=H;G.terrToggleDebug=terrToggleDebug;G.render=renderFrame;G.PP=PP;G.applyGfx=applyGfx;G.applyTOD=applyTOD;G.RTS=()=>RTS;G.SCAT=SCAT;G.PUD=PUD;G.spawnRoster=spawnRoster;G.ST=ST;G.REG=REG;G.FIGHT=FIGHT;G.FLAMES=FLAMES;G.placeGrass=placeGrass;G.hazard=hazard;G.enemyHurt=enemyHurt;G.updRunes=updRunes;G.TOWERM=TOWERM;G.ground=groundAt;G.PPROJ=PPROJ;G.SPIKES=SPIKES;G.W=W;G.enemyStrike=enemyStrike;G.getP=()=>P;G.openChest=openChest;G.equipWeapon=equipWeapon;G.useSkill=useSkill;G.CHESTS=CHESTS;G.CLOCK=CLOCK;G.updTime=updTime;G.spawnEnemy=spawnEnemy;G.SND=SND;G.audioInit=audioInit;G.play=play;G.NOOKS=NOOKS;G.INV=INV;G.ETYPES=ETYPES;G.restAt=restAt;G.keeperTalk=keeperTalk;G.drawMap=drawMap;G.TOD=()=>TOD;G.PL=PL;G.EN=EN;G.CAM=CAM;G.keys=keys;G.mouse=mouse;G.pressed=pressed;G.spawnEnemy=spawnEnemy;G.toggleLock=toggleLock;G.startAttack=startAttack;G.LIGHT=LIGHT;G.HEAVY=HEAVY;G.ASSETS=ASSETS;
 
 /* ============================ boot ============================ */
 (async()=>{try{
@@ -2026,7 +2065,7 @@ G.tick=tick;G.admin=setAdmin;G.PROC=PROC;G.THREE=THREE;G.RONIN=RONIN;G.terrUpdat
   {const [x,z]=spawnPoint();PL.x=x;PL.z=z;placeGrass(x,z);}
   CAM.px=PL.x;CAM.pz=PL.z;CAM.py=groundAt(PL.x,PL.z)+1.5;CAM.yaw=0;camUpdate(.016);terrUpdate(true);grassUpdate(true);treeUpdate();
   if(hasSave&&ST.intro){$('newg').style.display='';}
-  G.ready=true;$('go').textContent=hasSave&&ST.intro?'CONTINUE':'BEGIN';$('go').classList.remove('wait');$('load').firstChild.style.width='100%';
+  setTimeout(()=>{try{mapPaint();}catch(e){}},3000);G.ready=true;$('go').textContent=hasSave&&ST.intro?'CONTINUE':'BEGIN';$('go').classList.remove('wait');$('load').firstChild.style.width='100%';
 }catch(err){console.error(err);$('go').textContent='Could not load: '+err.message;}})();
 function begin(){if(!G.ready)return;audioInit();$('start').style.display='none';
   const go=()=>{G.playing=true;G.menu=false;lockMouse();if(!rosterUp)spawnRoster();if(!ST.visited.includes('hub')){ST.visited.push('hub');save();setTimeout(()=>areaTitle('THE CLEARING',"The Keeper's Flame"),600);}};
