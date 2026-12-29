@@ -129,7 +129,7 @@
   </div>
   <div class="go" id="resume">RESUME</div></div></div>
 <div id="start"><div class="box">
-  <h1>HOLLOW KEEP</h1><div class="sub">THE ASHBLIGHT</div><div class="sub" id="build" style="opacity:.45;font-size:11px">v3.19 · 2026-12-29</div>
+  <h1>HOLLOW KEEP</h1><div class="sub">THE ASHBLIGHT</div><div class="sub" id="build" style="opacity:.45;font-size:11px">v3.20 · 2026-12-29</div>
   <div id="startBtns"><div class="go wait" id="go">LOADING</div><div class="go" id="newg" style="display:none">NEW GAME</div></div>
   <div id="load"><i></i></div>
   <div class="keys">
@@ -443,7 +443,11 @@ addEventListener('keydown',e=>{if(e.code==='F9'){e.preventDefault();terrToggleDe
 /* admin test mode: type IAMOST in game (or G.admin() in the console). One-shot kills, no damage, endless stamina, focus and flasks, faster running */
 const ADMIN={on:false,buf:''};
 function setAdmin(v){ADMIN.on=v===undefined?!ADMIN.on:!!v;let t=$('admintag');if(!t){t=document.createElement('div');t.id='admintag';t.style.cssText='position:fixed;left:50%;top:8px;transform:translateX(-50%);font:12px monospace;letter-spacing:.2em;color:#ff5a3a;pointer-events:none;z-index:40';document.body.appendChild(t);}
-  t.textContent=ADMIN.on?'ADMIN MODE':'';return ADMIN.on;}
+  t.textContent=ADMIN.on?'ADMIN MODE':'';
+  if(G.ready&&WPN.mount){if(ADMIN.on){if(ST.wpn!=='godblade')ADMIN.prev=ST.wpn;if(!ST.weapons.includes('godblade'))ST.weapons.push('godblade');equipWeapon('godblade',true);
+      for(const F of FLAMES){F.lit=true;if(!ST.lit.includes(F.id))ST.lit.push(F.id);}save();toast('Admin Blade equipped, every flame lit for fast travel');}
+    else{ST.weapons=ST.weapons.filter(w=>w!=='godblade');equipWeapon(ADMIN.prev&&ADMIN.prev!=='godblade'?ADMIN.prev:'longsword',true);save();}}
+  return ADMIN.on;}
 addEventListener('keydown',e=>{if(!e.key||e.key.length!==1)return;ADMIN.buf=(ADMIN.buf+e.key.toLowerCase()).slice(-6);if(ADMIN.buf==='iamost'){ADMIN.buf='';setAdmin();}});
 
 /* sky */
@@ -1186,11 +1190,12 @@ const WEAPONS={
   sabre:{name:'Tideglass Sabre',desc:"Sel's ferryman carried it across the mere.",dmg:1.05,spd:1.08,st:.9,reach:.15,poise:.9,skill:'riptide',skillName:'Riptide',fp:22,fx:'#bfe6ff'},
   cinder:{name:'Cinderbrand',desc:"Ignar's first greatsword. It never cooled.",dmg:1.3,spd:.86,st:1.25,reach:.45,poise:1.4,skill:'forge',skillName:'Flame of the Forge',fp:30,fx:'#ff8a3a',burn:6},
   hollow:{name:'Hollow Blade',desc:'Forged from something that was never named.',dmg:1.2,spd:1,st:1,reach:.2,poise:1.1,skill:'voidstep',skillName:'Void Step',fp:34,fx:'#ff4a2a'}};
+WEAPONS.godblade={name:'Admin Blade',desc:'Test weapon: kills anything in one hit.',dmg:999,spd:1.3,st:0,reach:1.2,poise:99,skill:'emberwave',skillName:'Ember Wave',fp:0,fx:'#ff3a3a'};
 const W=()=>WEAPONS[ST.wpn]||WEAPONS.longsword;
 const CHESTS=[{id:'c1',x:58,z:31,ry:2.2,item:'glint'},{id:'c2',x:104,z:20,ry:-1.6,item:'rootaxe'},{id:'c3',x:-14,z:-97,ry:.3,item:'sabre'},{id:'c4',x:-74,z:25,ry:1.2,item:'cinder'},{id:'c5',x:9,z:86,ry:3.1,item:'hollow'},
   {id:'c6',x:-12,z:-20,ry:.4,embers:300},{id:'c7',x:30,z:-10,ry:-.8,embers:450},{id:'c8',x:12,z:-64,ry:1,embers:600}];
 /* procedural weapons, built in metres along +Y from the pommel */
-function weaponMesh(id){if(id==='longsword')return katanaMesh();const g=new THREE.Group();const steel=new THREE.MeshPhysicalMaterial({color:'#b8bcc4',metalness:1,roughness:.32,clearcoat:1,clearcoatRoughness:.1});
+function weaponMesh(id){if(id==='longsword')return katanaMesh();if(id==='godblade'){const k=katanaMesh();k.traverse(o=>{if(o.isMesh&&o.geometry.type==='ExtrudeGeometry'){o.material=o.material.clone();o.material.color.set('#ffd6d0');o.material.emissive=new THREE.Color(2.6,.35,.2);o.material.emissiveIntensity=1;}});return k;}const g=new THREE.Group();const steel=new THREE.MeshPhysicalMaterial({color:'#b8bcc4',metalness:1,roughness:.32,clearcoat:1,clearcoatRoughness:.1});
   const dark=new THREE.MeshStandardMaterial({color:'#2a2420',roughness:.8});const gold=new THREE.MeshStandardMaterial({color:'#b08a4a',metalness:1,roughness:.35});
   const add=(geo,m,y,sx=1,sy=1,sz=1,rz=0)=>{const o=new THREE.Mesh(geo,m);o.position.y=y;o.scale.set(sx,sy,sz);o.rotation.z=rz;o.castShadow=true;g.add(o);return o;};
   const blade=(len,w,th,col,emi,curve=0)=>{const sh=new THREE.Shape();sh.moveTo(-w/2,0);sh.lineTo(-w/2+curve*.3,len*.82);sh.lineTo(curve,len);sh.lineTo(w/2+curve*.6,len*.8);sh.lineTo(w/2,0);sh.closePath();
