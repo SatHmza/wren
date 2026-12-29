@@ -129,7 +129,7 @@
   </div>
   <div class="go" id="resume">RESUME</div></div></div>
 <div id="start"><div class="box">
-  <h1>HOLLOW KEEP</h1><div class="sub">THE ASHBLIGHT</div><div class="sub" id="build" style="opacity:.45;font-size:11px">v3.15 · 2026-12-29</div>
+  <h1>HOLLOW KEEP</h1><div class="sub">THE ASHBLIGHT</div><div class="sub" id="build" style="opacity:.45;font-size:11px">v3.16 · 2026-12-29</div>
   <div id="startBtns"><div class="go wait" id="go">LOADING</div><div class="go" id="newg" style="display:none">NEW GAME</div></div>
   <div id="load"><i></i></div>
   <div class="keys">
@@ -186,16 +186,28 @@ const loadT=(u,srgb,rep)=>{const t=texL.load(BASE+u);if(srgb)t.colorSpace=THREE.
 const AU={ctx:null,master:null};
 function audioInit(){if(AU.ctx)return;try{const c=new (window.AudioContext||window.webkitAudioContext)();AU.ctx=c;AU.master=c.createGain();AU.master.gain.value=PP.volume??.45;AU.master.connect(c.destination);
   const nb=c.createBuffer(1,c.sampleRate*2,c.sampleRate),d=nb.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;AU.noise=nb;
-  const w=c.createBufferSource();w.buffer=nb;w.loop=true;const f=c.createBiquadFilter();f.type='lowpass';f.frequency.value=380;const g=c.createGain();g.gain.value=.03;w.connect(f).connect(g).connect(AU.master);w.start();AU.wind=g;AU.windF=f;loadSounds();}catch(e){}}
+  loadSounds();}catch(e){}}
 function noise(dur,f0,f1,q,vol,type='bandpass',delay=0){const c=AU.ctx;if(!c)return;const t=c.currentTime+delay,s=c.createBufferSource();s.buffer=AU.noise;const f=c.createBiquadFilter();f.type=type;f.Q.value=q;f.frequency.setValueAtTime(f0,t);f.frequency.exponentialRampToValueAtTime(Math.max(30,f1),t+dur);
   const g=c.createGain();g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+Math.min(.02,dur*.2));g.gain.exponentialRampToValueAtTime(.0001,t+dur);s.connect(f).connect(g).connect(AU.master);s.start(t,Math.random()*1.5);s.stop(t+dur+.05);}
 function tone(f0,f1,dur,vol,type='sine',delay=0){const c=AU.ctx;if(!c)return;const t=c.currentTime+delay,o=c.createOscillator();o.type=type;o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(Math.max(20,f1),t+dur);const g=c.createGain();g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g).connect(AU.master);o.start(t);o.stop(t+dur+.05);}
-/* recorded sounds (CC0, OpenGameArt). Each name has variants; anything missing falls back to the synth below */
-const SND={buf:{},list:{hitl:6,hith:6,zomb:6,brute:4,hound:5,roar:2,death:1,invade:1,demon:1,swing:3,swingh:2,clash:4,armor:3,drink:1,ember:1,magic:1,charge:1,splash:1,chest:1},loading:false};
+/* recorded sounds: combat, steps, voices and ambience from 0 A.D. (Wildfire Games, CC BY-SA 3.0), the rest CC0 from OpenGameArt.
+   Each name has variants; anything missing falls back to the synth below */
+const SND={buf:{},list:{hitl:6,hith:6,zomb:6,brute:4,hound:5,roar:2,death:4,invade:1,demon:1,swing:4,swingh:3,clash:6,shield:6,step:8,stepg:8,hurt:4,thud:3,fire:1,armor:3,drink:1,ember:1,magic:1,charge:1,splash:1,chest:1,amb_wind:1,amb_river:1,amb_birds:1,amb_fire:1},loading:false};
 function loadSounds(){const c=AU.ctx;if(!c||SND.loading)return;SND.loading=true;
-  for(const [k,n] of Object.entries(SND.list)){SND.buf[k]=[];for(let i=0;i<n;i++){const f=(k==='invade'||k==='demon')?k:k+i;
+  /* one request for every sound: sfx/pack.bin holds the mp3s back to back behind a small JSON index */
+  fetch(BASE+'sfx/pack.bin').then(r=>r.ok?r.arrayBuffer():Promise.reject()).then(ab=>{const n=new DataView(ab).getUint32(0,true),idx=JSON.parse(new TextDecoder().decode(new Uint8Array(ab,4,n))),o=4+n;
+    for(const [k,cnt] of Object.entries(SND.list)){SND.buf[k]=[];for(let i=0;i<cnt;i++){const f=(k==='invade'||k==='demon'||k.startsWith('amb_'))?k:k+i,e=idx[f];if(!e)continue;
+      c.decodeAudioData(ab.slice(o+e[0],o+e[0]+e[1])).then(buf=>SND.buf[k].push(buf)).catch(()=>{});}}}).catch(loadSoundFiles);}
+function loadSoundFiles(){const c=AU.ctx;
+  for(const [k,n] of Object.entries(SND.list)){SND.buf[k]=[];for(let i=0;i<n;i++){const f=(k==='invade'||k==='demon'||k.startsWith('amb_'))?k:k+i;
     fetch(BASE+'sfx/'+f+'.mp3').then(r=>r.ok?r.arrayBuffer():Promise.reject()).then(b=>c.decodeAudioData(b)).then(buf=>SND.buf[k].push(buf)).catch(()=>{});}}}
 const _sp=new THREE.Vector3();
+const AMB={};
+function ambUpdate(dt){const c=AU.ctx;if(!c)return;for(const k of['wind','river','birds','fire']){if(AMB[k]||!SND.buf['amb_'+k]||!SND.buf['amb_'+k].length)continue;
+    const s=c.createBufferSource();s.buffer=SND.buf['amb_'+k][0];s.loop=true;const g=c.createGain();g.gain.value=0;s.connect(g).connect(AU.master);s.start(0,Math.random()*s.buffer.duration);AMB[k]=g;}
+  const cx=camera.position.x,cz=camera.position.z;riverAt(cx,cz);let fd=1e9;for(const F of FLAMES)if(F.lit)fd=Math.min(fd,Math.hypot(F.x-cx,F.z-cz));
+  const tgt={wind:.55+.25*clamp(Math.hypot(cx,cz)/120,0,1),river:clamp(1-(RV.d-4)/40,0,1)*.9,birds:(1-(TOD.night||0))*(FIGHT.boss?0:.5)*clamp(1-Math.abs(Math.hypot(cx,cz)-70)/80,.3,1),fire:clamp(1-(fd-2)/14,0,1)*.8};
+  for(const k in AMB){const g=AMB[k].gain;g.value+=((tgt[k]||0)-g.value)*Math.min(1,dt*1.5);}}
 function play(k,o={}){const c=AU.ctx,L=SND.buf[k];if(!c||!L||!L.length)return false;const buf=L[Math.random()*L.length|0];
   let vol=o.vol==null?1:o.vol,pan=0;if(o.x!=null){const dx=o.x-camera.position.x,dz=o.z-camera.position.z,d=Math.hypot(dx,dz);vol*=Math.pow(clamp(1-d/(o.range||45),0,1),1.4);if(vol<.01)return true;
     _sp.set(Math.cos(CAM.yaw),0,-Math.sin(CAM.yaw));pan=clamp((dx*_sp.x+dz*_sp.z)/(d||1),-1,1)*.7;}
@@ -203,22 +215,22 @@ function play(k,o={}){const c=AU.ctx,L=SND.buf[k];if(!c||!L||!L.length)return fa
   const g=c.createGain();g.gain.value=vol;let n=src.connect(g);if(c.createStereoPanner&&pan){const P2=c.createStereoPanner();P2.pan.value=pan;n=n.connect(P2);}n.connect(AU.master);src.start(c.currentTime+(o.delay||0));return true;}
 /* enemy voices by body type; knights stay silent */
 function voice(e,kind){const T=e.T;const fam=T.voice||({zombie:'zomb',brute:'brute',boss:'brute',hound:'hound'})[T.asset];if(!fam)return;
-  const big=T.scale>1.35;let rate=fam==='brute'?(T.asset==='boss'?.72:big?.8:.92):fam==='zomb'?(big?.72:1):1.05;
-  if(kind==='death'){play('death',{x:e.x,z:e.z,rate:fam==='hound'?1.45:fam==='zomb'?(big?.8:1.15):.8,vol:.9});return;}
+  const big=T.scale>1.35;let rate=fam==='brute'?(T.asset==='boss'?.82:big?.9:1):fam==='zomb'?(big?.82:1):1;
+  if(kind==='death'){if(fam==='hound'||fam==='brute')play(fam,{x:e.x,z:e.z,rate:rate*.85,vol:.9});else play('death',{x:e.x,z:e.z,rate:big?.82:1,vol:.9});return;}
   play(fam,{x:e.x,z:e.z,rate,vol:kind==='idle'?.45:kind==='attack'?.75:.95,range:kind==='idle'?30:50});}
 const SFX={
   swing:(h)=>{if(!play(h?'swingh':'swing',{vol:h?.8:.65,vary:.1}))noise(h?.34:.24,h?900:1400,h?260:420,1.1,h?.5:.35);},
-  hit:(h)=>{if(play(h?'hith':'hitl',{vol:h?1:.85,vary:.08})){tone(h?110:140,45,.2,h?.45:.25,'sine');return;}noise(.16,1800,500,.8,.7);tone(h?120:150,45,.22,h?.9:.65,'sine');noise(.09,4000,2000,2,.25,'bandpass',.01);},
-  block:()=>{if(play('clash',{vol:.8,vary:.05}))return;[523,792,1245,1690].forEach((f,i)=>tone(f*1.01,f*.98,.45-i*.06,.16,'square'));noise(.12,5000,2500,3,.3);},
-  parry:()=>{if(play('clash',{vol:1,rate:1.25,vary:.02})){[1760,2640].forEach((f,i)=>tone(f,f,.7-i*.1,.06,'triangle'));return;}[880,1320,1760,2640].forEach((f,i)=>tone(f,f,.9-i*.1,.14,'triangle'));noise(.2,6000,3000,4,.3);},
+  hit:(h)=>{if(play(h?'hith':'hitl',{vol:h?1:.85,vary:.08}))return;noise(.16,1800,500,.8,.7);tone(h?120:150,45,.22,h?.9:.65,'sine');noise(.09,4000,2000,2,.25,'bandpass',.01);},
+  block:()=>{if(play('shield',{vol:.85,vary:.06})||play('clash',{vol:.8,vary:.05}))return;[523,792,1245,1690].forEach((f,i)=>tone(f*1.01,f*.98,.45-i*.06,.16,'square'));noise(.12,5000,2500,3,.3);},
+  parry:()=>{if(play('clash',{vol:1,rate:1.08,vary:.03})){play('shield',{vol:.4,rate:1.2});return;}[880,1320,1760,2640].forEach((f,i)=>tone(f,f,.9-i*.1,.14,'triangle'));noise(.2,6000,3000,4,.3);},
   roll:()=>{if(!play('armor',{vol:.55,vary:.1}))noise(.35,500,180,.7,.25);},
-  step:(v)=>{const g=inGrass(PL.x,PL.z);if(!play(g?'stepg':'step',{vol:.22*v,vary:.12}))noise(.07,900+Math.random()*300,300,1.3,.05*v,'bandpass');},
-  hurt:()=>{noise(.2,700,200,1,.5);tone(180,70,.3,.5,'sawtooth');},
+  step:(v)=>{const g=inGrass(PL.x,PL.z);if(!play(g?'stepg':'step',{vol:.3*v,vary:.08}))noise(.07,900+Math.random()*300,300,1.3,.05*v,'bandpass');},
+  hurt:()=>{if(play('hurt',{vol:.8,vary:.06})){play('armor',{vol:.3,vary:.1});return;}noise(.2,700,200,1,.5);},
   groan:(p=1)=>{tone(95*p,70*p,.9,.18,'sawtooth');tone(140*p,90*p,.8,.08,'sawtooth',.05);noise(.7,400*p,250*p,2,.12);},
   roar:()=>{if(play('roar',{vol:1,rate:.9}))return;tone(70,45,1.8,.4,'sawtooth');tone(105,60,1.7,.25,'sawtooth');noise(1.6,600,180,1.2,.5);},
-  heal:()=>{play('drink',{vol:.6});[392,523,659].forEach((f,i)=>tone(f,f*1.01,.9,.12,'sine',i*.09));},
-  flame:()=>{noise(1.2,300,1200,.6,.25);[262,330,392,523].forEach((f,i)=>tone(f,f,1.6,.08,'sine',i*.12));},
-  thud:()=>{tone(80,35,.4,.7);noise(.25,300,80,.8,.4);},
+  heal:()=>{play('drink',{vol:.6});},
+  flame:()=>{if(play('fire',{vol:.9})){play('magic',{vol:.35,rate:.7});return;}noise(1.2,300,1200,.6,.25);},
+  thud:()=>{if(play('thud',{vol:.9,vary:.08}))return;tone(80,35,.4,.7);noise(.25,300,80,.8,.4);},
   ember:()=>{if(!play('ember',{vol:.5}))tone(1046,1568,.25,.06,'sine');}};
 
 /* ============================ input ============================ */
@@ -588,12 +600,12 @@ function treeUpdate(){}
 function buildForest(){TREES.atlas=loadT('trees3d/impostors.webp',1,0);const pines=[],oaks=[],dead=[];
   for(let i=0;i<2600;i++){const a=rnd()*6.283,r=30+Math.pow(rnd(),.7)*(WR-34),x=Math.cos(a)*r,z=Math.sin(a)*r;if(pathD(x,z)<6&&r<120)continue;if(inClear(x,z))continue;
     const d=sstep(30,60,r)*(.55+.6*fbm(x*.05,z*.05));if(rnd()>d)continue;const t={x,z,r:rnd()*6.28,s:.85+rnd()*.5,c:rnd()};
-    const rg=regionAt(x,z);const L=(rg===REG.hearth||rg===REG.tower?(rnd()<.8?dead:pines):rg===REG.mere?(rnd()<.6?dead:pines):rnd()<.62?pines:rnd()<.85?oaks:dead);if(inRiver(x,z,7+hash(x,z)*5))continue;L.push(t);if(r<70)addCircle(x,z,.45*t.s);}
+    const rg=regionAt(x,z);const L=(rg===REG.hearth||rg===REG.tower?(rnd()<.8?dead:pines):rg===REG.mere?(rnd()<.6?dead:pines):rnd()<.62?pines:rnd()<.85?oaks:dead);if(inRiver(x,z,7+hash(x,z)*5)||MINIS.some(m=>Math.hypot(x-m[1],z-m[2])<9))continue;L.push(t);if(r<70)addCircle(x,z,.45*t.s);}
   /* thicker woods between the regions, from their own random stream so nothing else moves */
   const r3=(s=>()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296;})(9091);
   for(let i=0;i<3200;i++){const a=r3()*6.283,r=60+Math.pow(r3(),.8)*90,x=Math.cos(a)*r,z=Math.sin(a)*r;
     const d=sstep(56,80,r)*(.3+.75*fbm(x*.05+3,z*.05)),u=r3(),t={x,z,r:r3()*6.28,s:.72+r3()*.8,c:r3(),ws:.85+r3()*.3,tx:(r3()-.5)*.06,tz:(r3()-.5)*.06},k=r3(),k2=r3();
-    if(u>d||(pathD(x,z)<7&&r<122)||inClear(x,z)||inRiver(x,z,7+u*6))continue;const rg=regionAt(x,z);
+    if(u>d||(pathD(x,z)<7&&r<122)||inClear(x,z)||inRiver(x,z,7+u*6)||MINIS.some(m=>Math.hypot(x-m[1],z-m[2])<9))continue;const rg=regionAt(x,z);
     (rg===REG.hearth||rg===REG.tower?(k<.8?dead:pines):rg===REG.mere?(k<.6?dead:pines):k<.7?pines:k2<.6?oaks:dead).push(t);if(r<70)addCircle(x,z,.45*t.s);}
   const near=[...pines.map(t=>treeRec(t,'pine',14.5,0,3)),...oaks.map(t=>treeRec(t,'oak',13,3,2)),...dead.map(t=>treeRec(t,'dead',12.5,5,2))];
   for(const t of near){const k=Math.floor(t.x/TREES.G)+','+Math.floor(t.z/TREES.G);let L=TREES.grid.get(k);if(!L){L=[];TREES.grid.set(k,L);}L.push(t);}
@@ -1334,20 +1346,20 @@ Object.assign(ETYPES,{
     atks:[ETYPES.ost.atks[0],Object.assign({},KN_ATK.a1,{dmg:34}),{clip:'cast',ts:1.05,hit:1.4,range:22,dmg:34,arc:6.3,cd:3.4,w:1.4,proj:1}],orb:'tide'}});
 const INVADERS={green:'ysolde',mere:'tamsin',hearth:'corin'};const INV={active:null,pending:null,tried:{}};
 const TURRETS=[];
-const PACKS=[['hound',36,17],['hound',38,20],['hound',96,-6],['hound',98,-3],['hound',21,-69],['hound',23,-66],['hound',-46,-12],['hound',-49,-9]];
-const CASTERS=[['caster',102,0],['caster',-26,-78]];
-const CORPSES=[['corpse',-3,46],['corpse',72,12],['corpse',14,-76],['corpse',-78,-5]];
-const MINIS=[['barkskin',46,9],['unlit',62,27],['bogmother',-20,-72],['ashbound',-66,21],['warden',0,52]];
+const PACKS=[['hound',98,-5],['hound',101,-2]];
+const CASTERS=[];
+const CORPSES=[['corpse',72,12],['corpse',-5,-44],['corpse',-44,9]];
+const MINIS=[['barkskin',46,-18],['unlit',62,27],['bogmother',-20,-72],['ashbound',-66,32],['warden',0,52]];
 ETYPES.brute.fidget=['flex','idle2','breath'];ETYPES.brute.wander=4;
 for(const k of['mossbrute','ashbrute','barkskin','ashbound','rootbound','ignar']){ETYPES[k].fidget=['flex','idle2','breath'];}
 for(const k of['hollow','caster','unlit','warden','ysolde','corin','tamsin','ost']){ETYPES[k].fidget=['idle2'];}
 ETYPES.hound.wander=9;ETYPES.hound.keen=1;ETYPES.hound.wSp=.9;ETYPES.caster.wander=3;
 const EN=[];
 /* every enemy has a home; the dead stay dead until you die or rest at a flame */
-const ROSTER=[['zombie',3,34],
-  ['husk',68,16],['husk',84,6],['mossbrute',82,-2],
-  ['zombie',-4,-34],['drowned',8,-74],['drowned',-12,-73],['brute',20,-80],
-  ['zombie',-34,6],['burning',-74,4],['burning',-80,2],['ashbrute',-90,-15]];
+const ROSTER=[
+  ['mossbrute',87,3],
+  ['drowned',10,-75],['brute',22,-84],
+  ['burning',-78,6],['ashbrute',-90,-15]];
 const BOSSES=[['rootbound','green'],['riverkeeper','mere'],['ignar','hearth'],['ost','tower']];
 let rosterUp=false,cleared=false;
 function areaOf(x,z){let best='hub',bd=1e9;for(const k of['hub',...RKEYS]){const R2=REG[k],d=Math.hypot(x-R2.x,z-R2.z);if(d<bd){bd=d;best=k;}}return best;}
@@ -1526,12 +1538,12 @@ function enemyStrike(e){const A=e.atk;const dx=PL.x-e.x,dz=PL.z-e.z,d=Math.hypot
   plHurt(A.dmg*(e.dm||1),e.x,e.z,!!A.heavy);}
 function inGrass(x,z){const S=splatAt(x,z);return S[0]>.55&&Math.hypot(x,z)>22;}
 function perceive(e,d,toP,dt){const T=e.T;const spd=Math.hypot(PL.vx,PL.vz),cr=PL.crouch;
-  let hear=cr?(spd>.3?1.8:1.1):(spd>5.5?13:spd>2.5?8.5:spd>.3?4.5:2.2);if(PL.state==='attack'||PL.state==='roll'||PL.state==='jump')hear=Math.max(hear,cr?5:10);if(T.keen)hear*=1.7;
-  const sight=T.aggro*(cr?.45:1)*(cr&&inGrass(PL.x,PL.z)?.55:1);const cone=Math.abs(angD(toP,e.face))<1.15;
+  let hear=cr?(spd>.3?1.6:1):(spd>5.5?10:spd>2.5?6.5:spd>.3?3.4:1.8);if(PL.state==='attack'||PL.state==='roll'||PL.state==='jump')hear=Math.max(hear,cr?5:10);if(T.keen)hear*=1.7;
+  const sight=T.aggro*.72*(cr?.45:1)*(cr&&inGrass(PL.x,PL.z)?.55:1);const cone=Math.abs(angD(toP,e.face))<1.15;
   if(e.returning&&d>6)return e.aw;
   let g=0;if(d<hear)g+=2.6*(1-d/hear)+.5;if(cone&&d<sight)g+=(1.8*(1-d/sight)+.35)*(cr?.55:1);
   e.aw=g>0?Math.min(1.2,e.aw+g*dt):Math.max(0,e.aw-dt*.22);return e.aw;}
-function alertNear(e){for(const o of EN){if(o===e||!o.alive||o.aggro||o.T.boss||o.state==='dormant')continue;if(Math.hypot(o.x-e.x,o.z-e.z)<9)o.aw=Math.max(o.aw,.75);}}
+function alertNear(e){for(const o of EN){if(o===e||!o.alive||o.aggro||o.T.boss||o.state==='dormant')continue;if(Math.hypot(o.x-e.x,o.z-e.z)<6)o.aw=Math.max(o.aw,.6);}}
 function wander(e,dt,R){const T=e.T;let mvx=0,mvz=0;
   if(e.returning&&Math.hypot(e.x-e.hx,e.z-e.hz)<3){e.returning=false;e.hp=e.hpMax;e.poise=T.poise;}
   if(e.fidT&&G.time>=e.fidT){e.fidT=0;e.a.loop(T.idle,.4);}
@@ -1791,7 +1803,7 @@ function tick(dt){G.time+=dt;readPad();
   if(GATE.mesh){if(GATE.open){GATE.fade=Math.max(0,(GATE.fade||0)-dt*.5);GATE.mesh.material.uniforms.uA.value=GATE.fade;GATE.mesh.visible=GATE.fade>0;}}
   if(WATER.mesh)WATER.mesh.visible=Math.hypot(camera.position.x-REG.mere.x,camera.position.z-REG.mere.z)<95;
   if(KEEPER.a){KEEPER.a.mixer.update(dt);}
-  updTime(dt);SCAT.time.value=G.time;FXK.hurt=Math.max(0,FXK.hurt-dt*1.6);FXK.hit=Math.max(0,FXK.hit-dt*4);FXK.flash=Math.max(0,FXK.flash-dt*3.2);
+  updTime(dt);ambUpdate(dt);SCAT.time.value=G.time;FXK.hurt=Math.max(0,FXK.hurt-dt*1.6);FXK.hit=Math.max(0,FXK.hit-dt*4);FXK.flash=Math.max(0,FXK.flash-dt*3.2);
   const lact=lightPool();if(MOTES.embers){const s0=lact[0];MOTES.embers.visible=!!s0;if(s0)MOTES.embers.material.uniforms.uO.value.set(s0.x,s0.y-1.1,s0.z);MOTES.dust.material.uniforms.uO.value.copy(camera.position);}
   if(G.time>SCAT.next){SCAT.next=G.time+.25;scatUpdate();}
   hudUpdate(dt);pressed.clear();}
