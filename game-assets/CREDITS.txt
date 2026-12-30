@@ -36,3 +36,6 @@ trees3d/pine_*_1k.jpg: pine bark, texturecan.com (CC0)
 trees3d/oak_*_1k.jpg: bark_brown_02, polyhaven.com (CC0)
 trees3d/*_color.png leaf cards: from ez-tree (MIT)
 terrain/rock_c.jpg, rock_n.jpg: rock texture taken from the rocks pack already in v2/rocks_pbr.glb
+
+three.js r160 (MIT, mrdoob and contributors): tree-shaken and minified into v2/three.hk.js
+Trim sheet, ruins, fabric, armour and rune textures: generated in code
