@@ -132,7 +132,7 @@
   </div>
   <div class="go" id="resume">RESUME</div></div></div>
 <div id="start"><div class="box">
-  <h1>HOLLOW KEEP</h1><div class="sub">THE ASHBLIGHT</div><div class="sub" id="build" style="opacity:.45;font-size:11px">v4.9.4 · 2026-12-30</div>
+  <h1>HOLLOW KEEP</h1><div class="sub">THE ASHBLIGHT</div><div class="sub" id="build" style="opacity:.45;font-size:11px">v4.9.5 · 2026-12-30</div>
   <div id="startBtns"><div class="go wait" id="go">LOADING</div><div class="go" id="newg" style="display:none">NEW GAME</div></div>
   <div id="load"><i></i></div>
   <div class="keys">
@@ -3910,12 +3910,14 @@ function admPanel(open){let p=$('admPanel');const isOpen=p&&p.style.display!=='n
   p.innerHTML='<div style="font-size:15px;letter-spacing:.15em;color:#ecd9a8;margin-bottom:8px">TELEPORT</div>'+
     `<div style="display:flex;gap:6px;margin-bottom:8px"><input id="admX" placeholder="x" value="${PL.x.toFixed(0)}" style="width:70px;background:#1d1812;color:#eee;border:1px solid #6a5a3a;padding:4px"><input id="admZ" placeholder="z" value="${PL.z.toFixed(0)}" style="width:70px;background:#1d1812;color:#eee;border:1px solid #6a5a3a;padding:4px"><button id="admGo" style="flex:1;background:#5a3a1a;color:#fff;border:1px solid #a07a40;cursor:pointer">Go</button></div>`+
     '<div id="admMap" style="padding:6px 8px;margin-bottom:8px;border:1px solid rgba(176,140,80,.6);border-radius:4px;cursor:pointer;text-align:center">Pick a spot on the map</div>'+
+    '<div id="admBoss" style="padding:6px 8px;margin-bottom:8px;border:1px solid rgba(176,140,80,.6);border-radius:4px;cursor:pointer;text-align:center">Respawn all bosses</div>'+
     '<div id="admOff" style="padding:6px 8px;margin-bottom:8px;border:1px solid rgba(255,90,58,.7);color:#ff8a6a;border-radius:4px;cursor:pointer;text-align:center">Exit admin mode</div>'+
     admDests().map(([h,L])=>L.length?`<div style="margin:10px 0 4px;color:#b8aa88;font-size:11px;letter-spacing:.2em">${h.toUpperCase()}</div>`+L.map(([t,x,z])=>it(t,x,z)).join(''):'').join('');
   p.style.display='block';G.menu=true;G.playing=false;unlockMouse();
   p.querySelectorAll('.admI').forEach(el=>{el.onmouseenter=()=>el.style.background='rgba(255,200,120,.18)';el.onmouseleave=()=>el.style.background='rgba(255,255,255,.04)';el.onclick=()=>{admPanel(false);adminTp(+el.dataset.x,+el.dataset.z);};});
   $('admGo').onclick=()=>{const x=+$('admX').value,z=+$('admZ').value;if(isFinite(x)&&isFinite(z)){admPanel(false);adminTp(x,z);}};
   $('admMap').onclick=()=>{admPanel(false);if(!$('mapo').classList.contains('on'))toggleMap();};
+  $('admBoss').onclick=()=>{admPanel(false);if(FIGHT.boss)bossAbort();ST.bosses=[];ST.minis=[];if(ST.kraken){ST.kraken=false;if(typeof KR!=='undefined'){KR.dead=false;KR.on=false;}}save();spawnRoster();toast('Every boss and mini boss is back');};
   $('admOff').onclick=()=>{admPanel(false);setAdmin(false);toast('Admin mode off');};}
 addEventListener('keydown',e=>{if(!ADMIN.on||!G.ready)return;if(e.target&&e.target.tagName==='INPUT')return;if(e.key==='.'){e.preventDefault();admPanel();}else if(e.key==='Escape'&&$('admPanel')&&$('admPanel').style.display!=='none')admPanel(false);});
 G.adminTp=adminTp;G.admPanel=admPanel;G.mapPad=mapPad;
