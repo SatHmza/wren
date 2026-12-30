@@ -132,7 +132,7 @@
   </div>
   <div class="go" id="resume">RESUME</div></div></div>
 <div id="start"><div class="box">
-  <h1>HOLLOW KEEP</h1><div class="sub">THE ASHBLIGHT</div><div class="sub" id="build" style="opacity:.45;font-size:11px">v4.9 · 2026-12-30</div>
+  <h1>HOLLOW KEEP</h1><div class="sub">THE ASHBLIGHT</div><div class="sub" id="build" style="opacity:.45;font-size:11px">v4.9.1 · 2026-12-30</div>
   <div id="startBtns"><div class="go wait" id="go">LOADING</div><div class="go" id="newg" style="display:none">NEW GAME</div></div>
   <div id="load"><i></i></div>
   <div class="keys">
@@ -482,15 +482,15 @@ function terrMap(){const c=$('lodmap');if(!c)return;const x=c.getContext('2d'),W
   for(const a of[yaw-fov,yaw+fov]){x.lineTo(W/2+Math.sin(a)*W,W/2-Math.cos(a)*W);}x.closePath();x.fill();x.fillStyle='#fff';x.fillRect(W/2-2,W/2-2,4,4);}
 function terrToggleDebug(){TERR.dbgOn=!TERR.dbgOn;TERR.dbgKey='';if(TERR.dbg)TERR.dbg.visible=TERR.dbgOn;$('lodinfo').style.display=TERR.dbgOn?'':'none';if(TREES.dbg)TREES.dbg.visible=TERR.dbgOn;}
 addEventListener('keydown',e=>{if(e.code==='F9'){e.preventDefault();terrToggleDebug();}});
-/* admin test mode: type IAMOST in game (or G.admin() in the console). One-shot kills, no damage, endless stamina, focus and flasks, faster running */
+/* admin test mode: type ADMIN123 in game (or G.admin() in the console). One-shot kills, no damage, endless stamina, focus and flasks, faster running */
 const ADMIN={on:false,buf:''};
 function setAdmin(v){ADMIN.on=v===undefined?!ADMIN.on:!!v;let t=$('admintag');if(!t){t=document.createElement('div');t.id='admintag';t.style.cssText='position:fixed;left:50%;top:8px;transform:translateX(-50%);font:12px monospace;letter-spacing:.2em;color:#ff5a3a;pointer-events:none;z-index:40';document.body.appendChild(t);}
-  t.textContent=ADMIN.on?'ADMIN MODE':'';
+  t.textContent=ADMIN.on?'ADMIN MODE  ·  press . or ⋮ to teleport  ·  click the M map to teleport':'';if(typeof admUI==='function')admUI();
   if(G.ready&&WPN.mount){if(ADMIN.on){if(ST.wpn!=='godblade')ADMIN.prev=ST.wpn;if(!ST.weapons.includes('godblade'))ST.weapons.push('godblade');equipWeapon('godblade',true);
       for(const F of FLAMES){F.lit=true;if(!ST.lit.includes(F.id))ST.lit.push(F.id);}fogReveal(0,0,2000);fogSave();save();toast('Admin Blade equipped, every flame lit for fast travel');}
     else{ST.weapons=ST.weapons.filter(w=>w!=='godblade');equipWeapon(ADMIN.prev&&ADMIN.prev!=='godblade'?ADMIN.prev:'longsword',true);save();}}
   return ADMIN.on;}
-addEventListener('keydown',e=>{if(!e.key||e.key.length!==1)return;ADMIN.buf=(ADMIN.buf+e.key.toLowerCase()).slice(-6);if(ADMIN.buf==='iamost'){ADMIN.buf='';setAdmin();}});
+addEventListener('keydown',e=>{if(!e.key||e.key.length!==1)return;ADMIN.buf=(ADMIN.buf+e.key.toLowerCase()).slice(-8);if(ADMIN.buf==='admin123'){ADMIN.buf='';setAdmin();}});
 
 /* sky */
 const SKY={},ENV={};
@@ -1376,7 +1376,10 @@ function mapControls(c,V,redraw){let drag=null;const toW=(e)=>{const r=c.getBoun
   addEventListener('mousemove',e=>{if(!drag)return;const r=c.getBoundingClientRect(),S=Math.min(c.width,c.height)/FOG.span*V.z*r.width/c.width;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>3)drag.moved=true;
     V.cx=drag.cx-dx/S;V.cz=drag.cz+dy/S;clampV();redraw();});
   addEventListener('mouseup',()=>{setTimeout(()=>{drag=null;},0);});return ()=>drag&&drag.moved;}
-mapControls($('mapc'),MAPV,()=>{if($('mapo').classList.contains('on'))drawMap();});
+const mapDragged=mapControls($('mapc'),MAPV,()=>{if($('mapo').classList.contains('on'))drawMap();});
+/* admin: click anywhere on the world map to teleport there */
+$('mapc').addEventListener('click',e=>{if(!ADMIN.on||mapDragged())return;const c=$('mapc'),r=c.getBoundingClientRect(),mx=(e.clientX-r.left)/r.width*c.width,my=(e.clientY-r.top)/r.height*c.height,S=Math.min(c.width,c.height)/FOG.span*MAPV.z;
+  const wx=MAPV.cx+(mx-c.width/2)/S,wz=MAPV.cz-(my-c.height/2)/S;toggleMap();adminTp(wx,wz);});
 /* fast travel on the map: hover a lit flame to see its name, click to go */
 {const c=$('tvMap');let spots=[],hover=null;const redraw=()=>{spots=drawMap(c,{travel:true,hover,view:MAPT});};const dragged=mapControls(c,MAPT,redraw);
   const pick=e=>{const r=c.getBoundingClientRect(),mx=(e.clientX-r.left)/r.width*c.width,my=(e.clientY-r.top)/r.height*c.height;let b=null,bd=28;for(const s of spots){const d=Math.hypot(s.u-mx,s.v-my);if(d<bd){bd=d;b=s.f;}}return b;};
@@ -3870,6 +3873,34 @@ function tideTick(dt){TIDE.u.value=G.time;const B=REG.falls.boss,dB=Math.hypot(P
   /* wading: the flood splashes round your feet */
   if(dB<B.r+4&&(PL.spd||Math.hypot(PL.vx||0,PL.vz||0))>.5&&Math.random()<dt*14)burst(1,PL.x,PL.y+.15,PL.z,'#e2f4ff',1.6,.4,.08,-9,2);}
 G.TIDE=TIDE;
+
+/* ---- admin teleport panel: the ⋮ button on the right edge (or the . key) ---- */
+function adminTp(x,z,yaw){fadeTo(()=>{if(PL.onShip){PL.onShip=false;if(SHIP.g)SHIP.drive=false;}if(FIGHT.boss)bossAbort();PL.lock=null;PL.dead=false;
+  PL.x=x;PL.z=z;PL.y=groundAt(x,z);PL.vx=PL.vz=0;PL.air=false;PL.jy=0;CAM.px=x;CAM.pz=z;if(yaw!==undefined)CAM.yaw=yaw;placeGrass(x,z);fogReveal(x,z,40);toast('Teleported');});}
+function admDests(){const L=[];const near=(x,z,r)=>{const a=Math.atan2(-x,-z);return [x+Math.sin(a)*r,z+Math.cos(a)*r];};
+  L.push(['Flames',FLAMES.map(f=>[f.name,...near(f.x,f.z,2.4)])]);
+  L.push(['Bosses',BOSSES.map(([t,k])=>{const B=REG[k].boss,a=Math.atan2(REG[k].x-B.x,REG[k].z-B.z);return [ETYPES[t].name+(ST.bosses.includes(k)?'  (defeated)':''),B.x+Math.sin(a)*(B.r+5),B.z+Math.cos(a)*(B.r+5)];})]);
+  L.push(['Mini bosses',MINIS.map(([t,x,z])=>[ETYPES[t].name||t,...near(x,z,9)])]);
+  const P=[['The Sleeping Giant, his face',560,-125],['The Giant, his village',GI.flame?GI.flame.x+3:720,GI.flame?GI.flame.z:60],['The Giant, back slope',GI.x+330,GI.z],['Saltwind Dock (the ship)',COVE.x+24,COVE.z+24]];
+  for(const k of ['hub',...RKEYS]){const R2=REG[k];P.push([R2.name,R2.x,R2.z]);}L.push(['Places',P]);return L;}
+function admUI(){let b=$('admDots');if(!b){b=document.createElement('div');b.id='admDots';b.textContent='⋮';b.title='Teleport (.)';
+    b.style.cssText='position:fixed;right:10px;top:50%;transform:translateY(-50%);width:34px;height:54px;display:flex;align-items:center;justify-content:center;font:28px Georgia;color:#f1e6c8;background:rgba(18,14,10,.78);border:1px solid rgba(176,140,80,.7);border-radius:8px;cursor:pointer;z-index:60;user-select:none';
+    b.onclick=()=>admPanel();document.body.appendChild(b);}
+  b.style.display=ADMIN.on?'flex':'none';if(!ADMIN.on&&$('admPanel'))admPanel(false);}
+function admPanel(open){let p=$('admPanel');const isOpen=p&&p.style.display!=='none';if(open===undefined)open=!isOpen;
+  if(!p){p=document.createElement('div');p.id='admPanel';p.style.cssText='position:fixed;right:52px;top:50%;transform:translateY(-50%);width:300px;max-height:78vh;overflow:auto;background:rgba(14,11,8,.94);border:1px solid rgba(176,140,80,.7);border-radius:8px;padding:12px 14px;z-index:61;font:13px Georgia;color:#e8dcc0';document.body.appendChild(p);}
+  if(!open){p.style.display='none';if(G.menu&&!$('restm').classList.contains('on')&&!$('mapo').classList.contains('on')){G.menu=false;G.playing=true;clock.getDelta();lockMouse();}return;}
+  const it=(t,x,z)=>`<div class="admI" data-x="${x.toFixed(1)}" data-z="${z.toFixed(1)}" style="padding:5px 8px;margin:2px 0;border-radius:4px;cursor:pointer;background:rgba(255,255,255,.04)">${t}</div>`;
+  p.innerHTML='<div style="font-size:15px;letter-spacing:.15em;color:#ecd9a8;margin-bottom:8px">TELEPORT</div>'+
+    `<div style="display:flex;gap:6px;margin-bottom:8px"><input id="admX" placeholder="x" value="${PL.x.toFixed(0)}" style="width:70px;background:#1d1812;color:#eee;border:1px solid #6a5a3a;padding:4px"><input id="admZ" placeholder="z" value="${PL.z.toFixed(0)}" style="width:70px;background:#1d1812;color:#eee;border:1px solid #6a5a3a;padding:4px"><button id="admGo" style="flex:1;background:#5a3a1a;color:#fff;border:1px solid #a07a40;cursor:pointer">Go</button></div>`+
+    '<div id="admMap" style="padding:6px 8px;margin-bottom:8px;border:1px solid rgba(176,140,80,.6);border-radius:4px;cursor:pointer;text-align:center">Pick a spot on the map</div>'+
+    admDests().map(([h,L])=>L.length?`<div style="margin:10px 0 4px;color:#b8aa88;font-size:11px;letter-spacing:.2em">${h.toUpperCase()}</div>`+L.map(([t,x,z])=>it(t,x,z)).join(''):'').join('');
+  p.style.display='block';G.menu=true;G.playing=false;unlockMouse();
+  p.querySelectorAll('.admI').forEach(el=>{el.onmouseenter=()=>el.style.background='rgba(255,200,120,.18)';el.onmouseleave=()=>el.style.background='rgba(255,255,255,.04)';el.onclick=()=>{admPanel(false);adminTp(+el.dataset.x,+el.dataset.z);};});
+  $('admGo').onclick=()=>{const x=+$('admX').value,z=+$('admZ').value;if(isFinite(x)&&isFinite(z)){admPanel(false);adminTp(x,z);}};
+  $('admMap').onclick=()=>{admPanel(false);if(!$('mapo').classList.contains('on'))toggleMap();};}
+addEventListener('keydown',e=>{if(!ADMIN.on||!G.ready)return;if(e.target&&e.target.tagName==='INPUT')return;if(e.key==='.'){e.preventDefault();admPanel();}else if(e.key==='Escape'&&$('admPanel')&&$('admPanel').style.display!=='none')admPanel(false);});
+G.adminTp=adminTp;G.admPanel=admPanel;
 
 (async()=>{try{
   const hasSave=loadSave();buildForest();buildGrass();buildRiver();buildRain();buildScatter();buildMotes();buildPuddles();buildShards();buildLost();buildRing();
