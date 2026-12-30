@@ -132,7 +132,7 @@
   </div>
   <div class="go" id="resume">RESUME</div></div></div>
 <div id="start"><div class="box">
-  <h1>HOLLOW KEEP</h1><div class="sub">THE ASHBLIGHT</div><div class="sub" id="build" style="opacity:.45;font-size:11px">v4.9.2 · 2026-12-30</div>
+  <h1>HOLLOW KEEP</h1><div class="sub">THE ASHBLIGHT</div><div class="sub" id="build" style="opacity:.45;font-size:11px">v4.9.4 · 2026-12-30</div>
   <div id="startBtns"><div class="go wait" id="go">LOADING</div><div class="go" id="newg" style="display:none">NEW GAME</div></div>
   <div id="load"><i></i></div>
   <div class="keys">
@@ -1354,7 +1354,7 @@ function drawMap(c,opt={}){c=c||$('mapc');if(!FOG.grid)fogLoad();const x=c.getCo
   {const cx=W-70*fs,cy=78*fs,R0=36*fs;x.save();x.translate(cx,cy);x.strokeStyle='rgba(230,210,160,.85)';x.fillStyle='rgba(230,210,160,.85)';x.lineWidth=1.2;x.beginPath();x.arc(0,0,R0*.62,0,6.283);x.stroke();
     for(let k=0;k<4;k++){x.save();x.rotate(k*Math.PI/2);x.beginPath();x.moveTo(0,-R0);x.lineTo(R0*.14,-R0*.2);x.lineTo(-R0*.14,-R0*.2);x.closePath();k===0?x.fill():x.stroke();x.restore();}
     x.font=`${Math.round(13*fs)}px Georgia`;x.fillText('N',0,-R0-10*fs);x.restore();}
-  if(!opt.travel){label('THE ASHBLIGHT',W/2,40*fs,24*fs,'#ecd9a8',8*fs);label('WHEEL  ZOOM     DRAG  MOVE     M  CLOSE',W/2,Hh-34,12*fs,'#b8aa88',3);}
+  if(!opt.travel){label('THE ASHBLIGHT',W/2,40*fs,24*fs,'#ecd9a8',8*fs);label(PAD.on?'LEFT STICK  MOVE     TRIGGERS  ZOOM     VIEW / B  CLOSE'+(ADMIN.on?'     A  TELEPORT HERE':''):'WHEEL  ZOOM     DRAG  MOVE     M  CLOSE',W/2,Hh-34,12*fs,'#b8aa88',3);}
   return spots;}
 /* zoom with the wheel about the cursor, drag to pan */
 function mapControls(c,V,redraw){let drag=null;const toW=(e)=>{const r=c.getBoundingClientRect(),mx=(e.clientX-r.left)/r.width*c.width,my=(e.clientY-r.top)/r.height*c.height,S=Math.min(c.width,c.height)/FOG.span*V.z;return [V.cx+(mx-c.width/2)/S,V.cz-(my-c.height/2)/S,mx,my];};
@@ -1374,7 +1374,14 @@ $('mapc').addEventListener('click',e=>{if(!ADMIN.on||mapDragged())return;const c
   c.addEventListener('mousemove',e=>{const f=pick(e);if(f!==hover){hover=f;redraw();$('tvHint').textContent=f?'Travel to '+f.name:'Click a lit flame to travel there. Wheel to zoom, drag to move.';}});
   c.addEventListener('click',e=>{if(dragged())return;const f=pick(e);if(f)travelTo(f);});
   window.drawTravelMap=()=>{hover=null;const F=MENU.F||FLAME;MAPT.z=1.4;MAPT.cx=F.x*.5;MAPT.cz=F.z*.5;redraw();$('tvHint').textContent=spots.length?'Click a lit flame to travel there. Wheel to zoom, drag to move.':'You have not lit any other flame yet.';};}
-function toggleMap(){const o=$('mapo');if(o.classList.contains('on')){o.classList.remove('on');G.playing=true;clock.getDelta();lockMouse();}else{fogReveal(PL.x,PL.z,30);MAPV.z=2.2;MAPV.cx=PL.x;MAPV.cz=PL.z;
+/* controller on the map: View opens and closes it (B closes too), left stick pans, triggers zoom; in admin mode A teleports to the centre mark */
+function mapPad(dt){readPad();if(!PAD.on)return;const gp=navigator.getGamepads()[0];
+  if(hit('P8')||hit('P1')){pressed.clear();toggleMap();return;}if(ADMIN.on&&hit('P0')){pressed.clear();const x=MAPV.cx,z=MAPV.cz;toggleMap();adminTp(x,z);return;}pressed.clear();
+  const zi=((gp.buttons[7]&&gp.buttons[7].value)||0)-((gp.buttons[6]&&gp.buttons[6].value)||0);let ch=!MAPV.padDrawn;
+  if(PAD.lx||PAD.ly){const S=FOG.span/MAPV.z;MAPV.cx+=PAD.lx*S*.55*dt;MAPV.cz-=PAD.ly*S*.55*dt;ch=true;}if(Math.abs(zi)>.05){MAPV.z*=Math.exp(zi*1.8*dt);ch=true;}
+  if(ch){MAPV.padDrawn=1;MAPV.z=clamp(MAPV.z,1,6);const lim=FOG.span/2*(1-1/MAPV.z);MAPV.cx=clamp(MAPV.cx,-lim,lim);MAPV.cz=clamp(MAPV.cz,-lim,lim);drawMap();
+    if(ADMIN.on){const c=$('mapc'),x=c.getContext('2d'),u=c.width/2,v=c.height/2;x.strokeStyle='#ff5a3a';x.lineWidth=2;x.beginPath();x.moveTo(u-14,v);x.lineTo(u-4,v);x.moveTo(u+4,v);x.lineTo(u+14,v);x.moveTo(u,v-14);x.lineTo(u,v-4);x.moveTo(u,v+4);x.lineTo(u,v+14);x.stroke();}}}
+function toggleMap(){MAPV.padDrawn=0;const o=$('mapo');if(o.classList.contains('on')){o.classList.remove('on');G.playing=true;clock.getDelta();lockMouse();}else{fogReveal(PL.x,PL.z,30);MAPV.z=2.2;MAPV.cx=PL.x;MAPV.cz=PL.z;
     const lim=FOG.span/2*(1-1/MAPV.z);MAPV.cx=clamp(MAPV.cx,-lim,lim);MAPV.cz=clamp(MAPV.cz,-lim,lim);o.classList.add('on');G.playing=false;unlockMouse();drawMap();}}
 addEventListener('keydown',e=>{if(e.code==='KeyM'&&G.ready&&!G.menu&&$('start').style.display==='none'&&!$('story').classList.contains('on')&&!$('pause').classList.contains('on'))toggleMap();});
 /* story screens: intro, ending */
@@ -2247,7 +2254,7 @@ document.querySelectorAll('#gfx [data-k]').forEach(el=>el.addEventListener('chan
 /* ============================ main loop ============================ */
 const G={time:0,playing:false,hitstop:0,manual:false,ready:false,fpsT:0,fpsN:0};window.G=G;
 const clock=new THREE.Clock();
-function tick(dt){G.time+=dt;readPad();seaTick(dt);shipTick(dt);if(ADMIN.on){PL.st=PL.stMax;PL.fp=PL.fpMax||60;PL.hp=PL.hpMax;PL.flasks=PL.flMax;}
+function tick(dt){G.time+=dt;readPad();if(hit('P8')&&!G.menu&&!PL.dead)toggleMap();seaTick(dt);shipTick(dt);if(ADMIN.on){PL.st=PL.stMax;PL.fp=PL.fpMax||60;PL.hp=PL.hpMax;PL.flasks=PL.flMax;}
   PL.padBRel=false;if(PAD.on){if(PAD.btn[1])PL.padBHold=(PL.padBHold||0)+dt;else{if(PL.padBHold>0&&PL.padBHold<.28)PL.padBRel=true;PL.padBHold=0;}}
   const hs=G.hitstop>0;G.hitstop=Math.max(0,G.hitstop-dt);const adt=hs?dt*.06:dt;
   plUpdate(adt);updEnemies(adt);slamPost(adt);navTick(adt);P.mixer.update(adt);actorLOD(adt);postPose();animPost(adt);roninUpdate(dt);
@@ -2268,7 +2275,7 @@ function tick(dt){G.time+=dt;readPad();seaTick(dt);shipTick(dt);if(ADMIN.on){PL.
   if(G.time>SCAT.next){SCAT.next=G.time+.25;scatUpdate();}
   oclTick();bakeTick();ruinsTick();synthTick(dt);charTick(dt);weatherTick(dt);riverReflTick();hfxTick(dt);fireTick(dt);cinderTick(dt);krTick(dt);gpupTick();physTick(dt);voxTick();terr3dTick();giTick(dt);tideTick(dt);
   hudUpdate(dt);pressed.clear();}
-function frame(){if(!G.manual)requestAnimationFrame(frame);const dt=Math.min(.05,clock.getDelta());if(G.ready&&G.playing)tick(dt);else if(G.ready){camUpdate(dt);G.time+=dt;SCAT.time.value=G.time;WIND.value+=dt;}
+function frame(){if(!G.manual)requestAnimationFrame(frame);const dt=Math.min(.05,clock.getDelta());if(G.ready&&G.playing)tick(dt);else if(G.ready){if($('mapo').classList.contains('on'))mapPad(dt);camUpdate(dt);G.time+=dt;SCAT.time.value=G.time;WIND.value+=dt;}
   if(G.ready)renderFrame();G.fpsN++;G.fpsT+=dt;if(G.fpsT>1){$('fps').textContent=G.fpsN+' fps';G.fpsN=0;G.fpsT=0;}}
 G.tick=tick;G.cam=camera;G.admin=setAdmin;G.STORM=STORM;G.lightning=lightning;G.COL=COL;G.COLG=COLG;G.ARCHES=ARCHES;G.FOG=FOG;G.fogReveal=fogReveal;G.PROCS=PROCS;G.THREE=THREE;G.RONIN=RONIN;G.terrUpdate=terrUpdate;G.grassUpdate=grassUpdate;G.scene=scene;G.renderer=renderer;G.TERR=TERR;G.TREES=TREES;G.GRASS=GRASS;G.riverAt=riverAt;G.H=H;G.terrToggleDebug=terrToggleDebug;G.render=renderFrame;G.PP=PP;G.applyGfx=applyGfx;G.applyTOD=applyTOD;G.RTS=()=>RTS;G.SCAT=SCAT;G.PUD=PUD;G.spawnRoster=spawnRoster;G.ST=ST;G.REG=REG;G.FIGHT=FIGHT;G.FLAMES=FLAMES;G.placeGrass=placeGrass;G.hazard=hazard;G.enemyHurt=enemyHurt;G.updRunes=updRunes;G.TOWERM=TOWERM;G.ground=groundAt;G.PPROJ=PPROJ;G.SPIKES=SPIKES;G.W=W;G.enemyStrike=enemyStrike;G.getP=()=>P;G.openChest=openChest;G.equipWeapon=equipWeapon;G.useSkill=useSkill;G.CHESTS=CHESTS;G.CLOCK=CLOCK;G.updTime=updTime;G.spawnEnemy=spawnEnemy;G.SND=SND;G.audioInit=audioInit;G.play=play;G.NOOKS=NOOKS;G.INV=INV;G.ETYPES=ETYPES;G.restAt=restAt;G.keeperTalk=keeperTalk;G.drawMap=drawMap;G.TOD=()=>TOD;G.PL=PL;G.EN=EN;G.CAM=CAM;G.keys=keys;G.mouse=mouse;G.pressed=pressed;G.spawnEnemy=spawnEnemy;G.toggleLock=toggleLock;G.startAttack=startAttack;G.LIGHT=LIGHT;G.HEAVY=HEAVY;G.ASSETS=ASSETS;
 
@@ -3903,13 +3910,15 @@ function admPanel(open){let p=$('admPanel');const isOpen=p&&p.style.display!=='n
   p.innerHTML='<div style="font-size:15px;letter-spacing:.15em;color:#ecd9a8;margin-bottom:8px">TELEPORT</div>'+
     `<div style="display:flex;gap:6px;margin-bottom:8px"><input id="admX" placeholder="x" value="${PL.x.toFixed(0)}" style="width:70px;background:#1d1812;color:#eee;border:1px solid #6a5a3a;padding:4px"><input id="admZ" placeholder="z" value="${PL.z.toFixed(0)}" style="width:70px;background:#1d1812;color:#eee;border:1px solid #6a5a3a;padding:4px"><button id="admGo" style="flex:1;background:#5a3a1a;color:#fff;border:1px solid #a07a40;cursor:pointer">Go</button></div>`+
     '<div id="admMap" style="padding:6px 8px;margin-bottom:8px;border:1px solid rgba(176,140,80,.6);border-radius:4px;cursor:pointer;text-align:center">Pick a spot on the map</div>'+
+    '<div id="admOff" style="padding:6px 8px;margin-bottom:8px;border:1px solid rgba(255,90,58,.7);color:#ff8a6a;border-radius:4px;cursor:pointer;text-align:center">Exit admin mode</div>'+
     admDests().map(([h,L])=>L.length?`<div style="margin:10px 0 4px;color:#b8aa88;font-size:11px;letter-spacing:.2em">${h.toUpperCase()}</div>`+L.map(([t,x,z])=>it(t,x,z)).join(''):'').join('');
   p.style.display='block';G.menu=true;G.playing=false;unlockMouse();
   p.querySelectorAll('.admI').forEach(el=>{el.onmouseenter=()=>el.style.background='rgba(255,200,120,.18)';el.onmouseleave=()=>el.style.background='rgba(255,255,255,.04)';el.onclick=()=>{admPanel(false);adminTp(+el.dataset.x,+el.dataset.z);};});
   $('admGo').onclick=()=>{const x=+$('admX').value,z=+$('admZ').value;if(isFinite(x)&&isFinite(z)){admPanel(false);adminTp(x,z);}};
-  $('admMap').onclick=()=>{admPanel(false);if(!$('mapo').classList.contains('on'))toggleMap();};}
+  $('admMap').onclick=()=>{admPanel(false);if(!$('mapo').classList.contains('on'))toggleMap();};
+  $('admOff').onclick=()=>{admPanel(false);setAdmin(false);toast('Admin mode off');};}
 addEventListener('keydown',e=>{if(!ADMIN.on||!G.ready)return;if(e.target&&e.target.tagName==='INPUT')return;if(e.key==='.'){e.preventDefault();admPanel();}else if(e.key==='Escape'&&$('admPanel')&&$('admPanel').style.display!=='none')admPanel(false);});
-G.adminTp=adminTp;G.admPanel=admPanel;
+G.adminTp=adminTp;G.admPanel=admPanel;G.mapPad=mapPad;
 
 (async()=>{try{
   const hasSave=loadSave();buildForest();buildGrass();buildRiver();buildRain();buildScatter();buildMotes();buildPuddles();buildShards();buildLost();buildRing();
