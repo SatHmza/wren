@@ -39,3 +39,9 @@ terrain/rock_c.jpg, rock_n.jpg: rock texture taken from the rocks pack already i
 
 three.js r160 (MIT, mrdoob and contributors): tree-shaken and minified into v2/three.hk.js
 Trim sheet, ruins, fabric, armour and rune textures: generated in code
+Horse model (Horse.glb): three.js examples, from the ro.me project, MIT (three.js repository licence)
+Jolt Physics (JoltPhysics.js 1.1, MIT, Jorrit Rouwe): v2/lib/jolt-physics.wasm.*
+Recast Navigation (recast-navigation-js 0.44, MIT, Isaac Mason; Recast & Detour zlib, Mikko Mononen): v2/lib/recast.js
+Effekseer for WebGL 1.80.8 runtime and sample effects (MIT, Effekseer project): v2/lib/effekseer.*, efk/
+Terrain detiling, beach layer, rain wetness and terrain holes inspired by Terrain3D (MIT, Tokisan Games)
+Voxel walls and boolean ops inspired by VoxelTools (MIT, arendvw)
